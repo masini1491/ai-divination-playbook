@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Any
 from batch_cast import validate_batch, BatchClarificationRequired, MAX_BATCH, _stable_hash
 from auto_routing import classify_summary
+from policy_errors import PolicyInputError
 
 DEFAULT_CHUNK_SIZE=3
 MAX_CHUNK_SIZE=4
@@ -22,9 +23,16 @@ def plan_chunks(items: Any, chunk_size: int=DEFAULT_CHUNK_SIZE,
                 policy_first: bool = False) -> dict:
     """Validate all 1..12 questions before creating a deterministic chunk plan."""
     if type(chunk_size) is not int or not 1<=chunk_size<=MAX_CHUNK_SIZE:
+        if policy_first:
+            return PolicyInputError("invalid_chunk_size", "chunk_size",
+                                    f"integer 1..{MAX_CHUNK_SIZE}").as_response()
         raise ValueError(f"chunk_size must be an integer between 1 and {MAX_CHUNK_SIZE}")
     try:
         plans=validate_batch(items, policy_first=policy_first)
+    except PolicyInputError as error:
+        if policy_first:
+            return error.as_response()
+        raise
     except BatchClarificationRequired as missing:
         # Return a labeled, no-cast clarification; no partial chunks are created.
         return {"status":"needs_clarification", "protocol":PROTOCOL,

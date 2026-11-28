@@ -16,6 +16,7 @@ from typing import Any
 from auto_routing import route_from_summary, execute_auto_route
 from policy_adapter import policy_identity
 from policy_first_routing import route_from_policy
+from policy_errors import PolicyInputError
 
 MAX_BATCH = 12
 MAX_SUMMARY_CHARS = 100
@@ -50,20 +51,29 @@ def _stable_hash(value: Any) -> str:
 def validate_batch(items: Any, policy_first: bool = False) -> list[dict]:
     """Preflight the entire batch before consuming any randomness."""
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_BATCH:
+        if policy_first:
+            raise PolicyInputError("BATCH_ITEM_LIMIT_EXCEEDED", "items",
+                                   {"min_items": 1, "max_items": MAX_BATCH})
         raise ValueError(f"batch items must contain 1..{MAX_BATCH} independent questions")
     labels: set[str] = set()
     approved = []
-    for item in items:
+    for index, item in enumerate(items):
         if not isinstance(item, dict):
+            if policy_first:
+                raise PolicyInputError("invalid_batch_item", f"items[{index}]",
+                                       "object", index)
             raise ValueError("each item must be an object")
         if policy_first:
-            if set(item) - _POLICY_KEYS or "route_decision" not in item:
-                raise ValueError("POLICY_FIRST_ROUTE_REQUIRED")
+            extras = set(item) - _POLICY_KEYS
+            if extras or "route_decision" not in item:
+                field = (f"items[{index}].{sorted(extras)[0]}" if extras
+                         else f"items[{index}].route_decision")
+                raise PolicyInputError("POLICY_FIRST_ROUTE_REQUIRED", field,
+                                       {"required": ["question_id", "route_decision"],
+                                        "allowed": sorted(_POLICY_KEYS)}, index)
             label = item.get("question_id")
             plan = route_from_policy(label, item["route_decision"],
                                      tarot_count=item.get("tarot_count", 3))
-            if plan.get("reason_code") == "invalid_opaque_question_id":
-                raise ValueError("invalid_opaque_question_id")
         else:
             if "route_decision" in item or "question_id" in item:
                 raise ValueError("POLICY_FIRST_API_REQUIRED")
@@ -81,7 +91,16 @@ def validate_batch(items: Any, policy_first: bool = False) -> list[dict]:
                 has_completion_rule=item.get("has_completion_rule", False),
                 tarot_count=item.get("tarot_count", 3),
             )
+        if policy_first and plan.get("status") not in {"ready", "needs_clarification"}:
+            field = plan.get("field", "route_decision")
+            raise PolicyInputError(plan.get("reason_code", "invalid_policy_route"),
+                                   f"items[{index}].{field}",
+                                   plan.get("expected", "valid policy-first route"), index)
         if label in labels:
+            if policy_first:
+                raise PolicyInputError("duplicate_question_id",
+                                       f"items[{index}].question_id",
+                                       "unique opaque ID per batch item", index)
             raise ValueError("each item requires a unique question identifier")
         labels.add(label)
         if plan.get("status") == "needs_clarification":
@@ -187,12 +206,21 @@ def execute_batch(items: Any, bridge_factory, expected_request_sha256: str | Non
     identity and draw in user-specified order. On a later error, completed
     receipts remain available and MUST NOT be redrawn automatically.
     """
-    approved = validate_batch(items, policy_first=policy_first)
+    try:
+        approved = validate_batch(items, policy_first=policy_first)
+    except PolicyInputError as error:
+        if policy_first:
+            return error.as_response()
+        raise
     request_sha256 = _stable_hash(items)
     if expected_request_sha256 is not None:
         if (not isinstance(expected_request_sha256, str)
                 or not re.fullmatch(r"[0-9a-f]{64}", expected_request_sha256)
                 or expected_request_sha256 != request_sha256):
+            if policy_first:
+                return PolicyInputError("CHUNK_REQUEST_DIGEST_MISMATCH",
+                                        "expected_request_sha256",
+                                        "exact planned 64-char lowercase SHA-256").as_response()
             raise ValueError("CHUNK_REQUEST_DIGEST_MISMATCH")
     pinned = policy_identity()  # fail closed before any stochastic cast
     batch_id = secrets.token_hex(12)

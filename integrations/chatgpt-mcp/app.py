@@ -14,14 +14,17 @@ from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from bridge import DivinationBridge, SOURCE_COMMIT
 from policy_adapter import policy_identity, get_policy_owner, _bundle
-from policy_first_routing import routing_identity, route_from_policy
+from policy_first_routing import (routing_identity, route_from_policy, DECISION_KEYS,
+                                  ROUTE_BASIS, QUESTION_ID_PATTERN)
 from response_format import method_policy_output
 from batch_cast import execute_batch, MAX_BATCH, RECEIPT_FORMAT
-from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE
+from auto_routing import FUNCTION_METHOD, TOOLS
+from policy_errors import PolicyInputError
+from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE
 
 BASE = Path(__file__).resolve().parent
 ENGINE = DivinationBridge(BASE / "canonical-repo")
-MCP_RUNTIME_VERSION = "1.6.0-opaque-question-id-rc"
+MCP_RUNTIME_VERSION = "1.6.1-policy-contract-errors-rc"
 INTERPRETATION_POLICY_VERSION = "canonical-owner-parity-v1"
 
 mcp = MCPServer(
@@ -106,11 +109,43 @@ def get_routing_policy() -> dict:
     """
     identity = routing_identity()  # verifies all pinned policy owners
     content = _bundle()["owners"]["METHOD_ROUTING.md"]["content"]
+    route_schema = {
+        "type": "object", "required": sorted(DECISION_KEYS),
+        "additionalProperties": False,
+        "properties": {
+            "source_commit": {"type": "string", "const": identity["source_commit"]},
+            "policy_sha256": {"type": "string", "const": identity["policy_sha256"]},
+            "selected_method": {"type": "string", "enum": sorted(TOOLS)},
+            "judgment_function": {"type": "string",
+                                  "enum": sorted([*FUNCTION_METHOD, "unclear"])},
+            "selection_basis": {"type": "string", "enum": sorted(ROUTE_BASIS)},
+            "has_completion_rule": {"type": "boolean"},
+            "has_horizon": {"type": "boolean"},
+        },
+    }
     return {**identity, "text": content, "complete": True,
             "total_chars": len(content),
-            "next_step": "Apply METHOD_ROUTING.md judgment function, user override, "
-                         "and conditional gates. Prepare route_decision and only "
-                         "then call policy_divination or policy_plan_batch_chunks."}
+            "client_contract": {
+                "judgment_function_method_map": dict(FUNCTION_METHOD),
+                "route_decision_schema": route_schema,
+                "policy_batch_item_schema": {
+                    "type": "object", "required": ["question_id", "route_decision"],
+                    "additionalProperties": False,
+                    "properties": {
+                        "question_id": {"type": "string",
+                                        "pattern": QUESTION_ID_PATTERN.pattern},
+                        "route_decision": route_schema,
+                        "tarot_count": {"type": "integer", "minimum": 1,
+                                        "maximum": 24, "default": 3},
+                    },
+                },
+                "batch_limits": {"min_items": 1, "max_items": MAX_BATCH,
+                                 "min_chunk_size": 1, "max_chunk_size": MAX_CHUNK_SIZE,
+                                 "default_chunk_size": DEFAULT_CHUNK_SIZE},
+            },
+            "next_step": "Apply the full METHOD_ROUTING.md semantic rules first; "
+                         "copy accepted client_contract enum strings and pinned "
+                         "identities unchanged before single/batch calls."}
 
 
 @mcp.tool()
@@ -119,11 +154,14 @@ def policy_divination(question_id: str, route_decision: dict,
                       include_policy_excerpts: bool = False) -> dict:
     """Policy-first SINGLE cast; no server keyword method classification.
 
-    Call get_routing_policy first. Send a locally assigned opaque question_id
-    (q_ followed by 16..32 lowercase hex digits; never hash question text), plus
-    decision fields source_commit, policy_sha256, selected_method,
-    judgment_function, selection_basis (policy_routing or user_method_override),
-    has_completion_rule, has_horizon. Avoid personal names/contact text.
+    Call get_routing_policy first, apply full semantic rules and copy the
+    returned client_contract.route_decision_schema. Valid judgment_function:
+    psychology_comparison (tarot), process_evolution (meihua),
+    outcome_completion (liuyao); unclear requests clarification. Selection
+    basis: policy_routing or user_method_override. Send an unrelated opaque
+    question_id (q_ + 16..32 lowercase hex digits; never hash question text),
+    SHA-pinned source_commit and policy_sha256, selected_method,
+    judgment_function, selection_basis, has_completion_rule, has_horizon.
     Model resolves semantic judgment from the full manual. Server verifies
     pinned rule identity, method-function responsibility and Liuyao completion
     gates BEFORE any random cast; does not certify model semantic interpretation.
@@ -140,11 +178,17 @@ def policy_divination(question_id: str, route_decision: dict,
 @mcp.tool()
 def policy_plan_batch_chunks(items: list[dict],
                              chunk_size: int = DEFAULT_CHUNK_SIZE) -> dict:
-    """No-draw policy-first preflight. Each item requires question_id and route_decision.
+    """No-draw Policy-first preflight for 1..12 items (chunk_size 1..4).
 
-    Obtain get_routing_policy before decisions. Returns digest-bound groups,
-    preserving the exact decisions without reclassifying by server keywords.
-    Use policy_batch_divination on each group with expected_request_sha256.
+    Read get_routing_policy.client_contract.policy_batch_item_schema first.
+    Each item is EXACTLY {question_id: q_ + 16..32 lowercase hex digits,
+    route_decision: seven fields, tarot_count?: integer 1..24}.
+    Route judgment_function MUST be psychology_comparison, process_evolution,
+    outcome_completion or unclear (for clarification); NEVER 'comparison'.
+    All items require their own opaque ID and a pinned route_decision.
+    Returns digest-bound planned chunks; returns structured invalid_input
+    with field/expected/item_index and cast_executed=false on bad input.
+    Execute each planned chunk by policy_batch_divination with its digest.
     """
     return plan_chunks(items, chunk_size, policy_first=True)
 
@@ -152,11 +196,14 @@ def policy_plan_batch_chunks(items: list[dict],
 @mcp.tool()
 def policy_batch_divination(items: list[dict],
                             expected_request_sha256: str | None = None) -> dict:
-    """Execute 1..12 policy-first casts by opaque question_id, preserving raw receipts.
+    """Execute 1..12 Policy-first casts with SHA-bound anonymous receipts.
 
-    All items require explicit, pinned route_decision. Reject legacy auto
-    and stale rule versions before RNG. Plan smaller chunks when relevant.
-    Existing lost-response/no-recast limits remain unchanged.
+    Items follow get_routing_policy.client_contract.policy_batch_item_schema:
+    {question_id, route_decision, tarot_count?}. The only ordinary judgment
+    function values are psychology_comparison, process_evolution, and
+    outcome_completion (not 'comparison'). Any invalid preflight, including
+    digest mismatch, returns structured invalid_input before RNG. Preserve
+    all returned receipts; never auto-retry a missing or uncertain response.
     """
     return execute_batch(items, _bridge, expected_request_sha256,
                          policy_first=True)
@@ -251,17 +298,24 @@ def batch_divination(items: list[dict], expected_request_sha256: str | None = No
 @mcp.tool()
 def get_interpretation_policy(method: str, owner: str, offset: int = 0,
                               max_chars: int = 12000) -> dict:
-    """Read complete exact-commit interpretation rules, with bounded pagination.
+    """Read verified interpretation policy without drawing.
 
-    Required core: method's TAROT/MEIHUA/LIUYAO.md and CHATGPT_OUTPUT.md.
-    Conditional owners include QUESTION_DESIGN, INPUT_CONTRACT, LIFECYCLE,
-    READING_RECORD, CROSS_VALIDATION and other eleven allowlisted documents.
-    Read sequential chunks until next_offset is None; do not infer omitted text.
-    A method-specific owner can be read only under that same method, preventing
-    accidental cross-method interpretations; shared owners remain available.
+    method MUST be lowercase 'tarot', 'meihua', or 'liuyao' (never 'Tarot').
+    owner MUST include '.md' and be one of:
+    METHOD_ROUTING.md, INPUT_CONTRACT.md, QUESTION_DESIGN.md, TAROT.md,
+    MEIHUA.md, LIUYAO.md, READING_LIFECYCLE.md, READING_RECORD.md,
+    CROSS_VALIDATION.md, CHATGPT_OUTPUT.md, RUNTIME_DRAW.md.
+    Method-specific owner must match method (e.g. tarot -> TAROT.md).
+    offset: integer >=0, <= owner total_chars; default 0.
+    max_chars: integer 1..16000; default 12000 (24000 is invalid).
+    Read sequential chunks until next_offset is None.
+    Invalid arguments return structured invalid_input; no random cast occurs.
     """
     _bridge()
-    return get_policy_owner(method, owner, offset, max_chars)
+    try:
+        return get_policy_owner(method, owner, offset, max_chars)
+    except PolicyInputError as error:
+        return error.as_response()
 
 
 @mcp.tool()
