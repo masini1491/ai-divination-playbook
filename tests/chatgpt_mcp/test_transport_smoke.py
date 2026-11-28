@@ -184,7 +184,12 @@ class MCPTransportSmokeTests(unittest.TestCase):
                 'name': 'policy_batch_divination',
                 'arguments': {'items': tampered,
                               'expected_request_sha256': chunk['request_sha256']}}, 222)
-            self.assertTrue(denied.get('isError', False), denied)
+            self.assertFalse(denied.get('isError', False), denied)
+            refused = unpack(denied)
+            self.assertEqual(refused['status'], 'invalid_input')
+            self.assertEqual(refused['reason_code'], 'CHUNK_REQUEST_DIGEST_MISMATCH')
+            self.assertEqual(refused['field'], 'expected_request_sha256')
+            self.assertIs(refused['cast_executed'], False)
             self.assertEqual(spy.calls, ['tarot', 'meihua'])
 
     def test_runtime_status_advertises_web_plugin_policy_parity_version(self):
