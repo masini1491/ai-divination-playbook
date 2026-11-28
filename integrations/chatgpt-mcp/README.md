@@ -32,50 +32,20 @@ Palmistry, Astrology, Zi Wei or new methods simply because they appear on main.
   is not a functional MCP smoke-test result.
 - Palmistry, Astrology and Zi Wei remain outside the allowlist.
 
-## Policy-first routing candidate (not yet Production Stable)
+## Git Sync MCP 1.6.0 opaque-ID candidate (not Production Stable)
 
-Candidate MCP runtime identity: `1.5.0-policy-first-routing` (separate from the existing `git-sync-mcp-v1.4.2` Stable release).
+Current published Git Sync MCP 1.5.0 Stable: [git-sync-mcp-v1.5.0](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.5.0).
+Candidate identity: `1.6.0-opaque-question-id-rc`. The 1.5.0 Stable tag and runtime remain intact until separately promoted.
 
-The candidate tools separate canonical method selection from MCP fact execution.
-The complete, SHA-verified `METHOD_ROUTING.md` is the source of routing
-judgment; the MCP server no longer keyword-classifies **policy-first** requests.
+**Privacy contract:** Question text, summaries, paraphrases, and content-derived hashes stay with ChatGPT. Assign a nonsemantic `question_id` matching `q_[0-9a-f]{16,32}`. Use unrelated random digits; never hash the question to form this ID. ID is for correlation, not authentication or idempotency.
 
-1. Call `get_routing_policy()` and read its full text before choosing a method.
-   Copy `source_commit` and `policy_sha256` unchanged into the decision.
-2. Apply the manual: respect genuine explicit user overrides, existing raw
-   casts, the primary judgment function, collisions, and conditional contracts.
-   Ambiguous questions must clarify **before** any stochastic call. Explicit
-   Astrology and Zi Wei requests go to their admitted paths, never a substitute
-   Tarot/Meihua/Liuyao cast.
-3. For one **new** reading call `policy_divination(question_summary,
-   route_decision)` with a short anonymous (1..100 characters) summary.
-   The decision has exactly these seven keys:
-   `source_commit`, `policy_sha256`, `selected_method`,
-   `judgment_function`, `selection_basis`, `has_completion_rule`,
-   and `has_horizon`. Allowed methods: `tarot`, `meihua`, `liuyao`.
-   Judgment functions: `psychology_comparison`, `process_evolution`,
-   `outcome_completion`, `unclear`. Selection basis:
-   `policy_routing` or `user_method_override`. The server checks
-   method/function agreement unless there was a genuine user override.
-   Liuyao always needs boolean completion and horizon flags both true.
-4. For 1..12 independent new readings first call
-   `policy_plan_batch_chunks(items, chunk_size)` (no RNG), then one
-   `policy_batch_divination(items, expected_request_sha256)` per planned
-   group. Every item must include its own `route_decision`. Copy planned
-   items and digest verbatim. Preserve each original receipt before next call.
-5. Fetch full selected method owner and `CHATGPT_OUTPUT.md` before
-   interpreting. Existing raw casts must be preserved and never sent to the
-   new-cast APIs.
+1. Read `get_routing_policy()` fully; choose method, function, and contract locally. Copy the SHA-pinned source_commit and policy_sha256 into the seven-key `route_decision`.
+2. Call `policy_divination(question_id, route_decision, tarot_count=3, include_policy_excerpts=False)`. Server validates ID, pinned rule identity, function-method consistency and Liuyao completion/horizon flags before RNG, never receives text.
+3. For batch, send 1..12 objects `{question_id, route_decision, tarot_count?}` to `policy_plan_batch_chunks`, then send planned chunks unchanged to `policy_batch_divination` with `expected_request_sha256`. Returned receipt `label` equals the opaque ID. Reject changed/duplicate/malformed IDs, extra fields and inconsistent route decisions before any cast.
+4. Load full method owner and CHATGPT_OUTPUT.md once when interpreting. Single responses omit repeated policy excerpts by default; batch responses are already compact and preserve stochastic facts, receipt identity and hashes. Use `derive_meihua` or `derive_liuyao` for deterministic follow-up rather than re-casting.
+5. No server-side storage or exactly-once recovery. Preserve receipts; stop rather than retry on lost responses.
 
-Legacy `auto_divination`, `plan_batch_chunks`, `batch_divination`
-remain callable for existing clients but are not advertised to fresh clients.
-The underlying random engines and receipts are unchanged.
-
-**Boundary:** The hash proves document provenance, not that an LLM understood
-the text. The MCP can reject malformed or inconsistent route decisions but
-cannot independently verify the semantic judgment about a private request,
-the truth of a claimed user override or any symbolic prediction. This
-candidate does not change Production Stable 1.4.2 by itself.
+**Boundary:** A SHA-bound routing decision does not prove ChatGPT understood the private question. Only Tarot, Meihua and Liuyao casts are admitted. Legacy unadvertised tools remain unchanged for now; new Policy-first calls do not permit question text. Stochastic algorithms are unchanged.
 
 ## Git Sync MCP stable runtime record (2026-11-04)
 

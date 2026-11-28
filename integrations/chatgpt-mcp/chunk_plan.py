@@ -32,15 +32,14 @@ def plan_chunks(items: Any, chunk_size: int=DEFAULT_CHUNK_SIZE,
                 "question":missing.question,
                 "next_step":"Clarify this item and plan the full batch again. No cast occurred."}
     # Return exact normalized input objects for the next calls; never infer a
-    # method from a summary a second time in this plan.
+    # method from a legacy summary a second time in this plan.
     normalized=[]
     for entry,original in zip(plans,items):
         plan=entry["plan"]
         if policy_first:
             # Preserve exact reviewed decision; never regex-reclassify.
             normalized.append({
-                "label": entry["label"],
-                "question_summary": original["question_summary"],
+                "question_id": original["question_id"],
                 "route_decision": dict(original["route_decision"]),
                 "tarot_count": plan["tarot_count"] if plan["selected_method"] == "tarot" else 3,
             })

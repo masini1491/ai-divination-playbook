@@ -21,7 +21,7 @@ from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE
 
 BASE = Path(__file__).resolve().parent
 ENGINE = DivinationBridge(BASE / "canonical-repo")
-MCP_RUNTIME_VERSION = "1.5.0-policy-first-routing"
+MCP_RUNTIME_VERSION = "1.6.0-opaque-question-id-rc"
 INTERPRETATION_POLICY_VERSION = "canonical-owner-parity-v1"
 
 mcp = MCPServer(
@@ -34,7 +34,7 @@ mcp = MCPServer(
         "Then use policy_divination or policy_plan_batch_chunks / policy_batch_divination with the exact source_commit and policy_sha256; "
         "the server checks structural consistency and will not keyword-reclassify policy-first requests. "
         "Legacy auto_divination is callable only for existing clients and is NOT the preferred new reading route. "
-        "Avoid sending user question text, identity, or sensitive data as tool args. "
+        "Never send question text or its hash to MCP; new casts require only an opaque q_ + hex question_id. "
         "Do not redraw existing facts or invent failed casts. "
         "For existing fixed cards or hexagrams, set existing_cast=true with the known method_override "
         "to obtain pinned interpretation rules without any new draw/cast. "
@@ -114,12 +114,13 @@ def get_routing_policy() -> dict:
 
 
 @mcp.tool()
-def policy_divination(question_summary: str, route_decision: dict,
+def policy_divination(question_id: str, route_decision: dict,
                       tarot_count: int = 3,
-                      include_policy_excerpts: bool = True) -> dict:
+                      include_policy_excerpts: bool = False) -> dict:
     """Policy-first SINGLE cast; no server keyword method classification.
 
-    Call get_routing_policy first. Send only an anonymized, short summary and
+    Call get_routing_policy first. Send a locally assigned opaque question_id
+    (q_ followed by 16..32 lowercase hex digits; never hash question text), plus
     decision fields source_commit, policy_sha256, selected_method,
     judgment_function, selection_basis (policy_routing or user_method_override),
     has_completion_rule, has_horizon. Avoid personal names/contact text.
@@ -129,7 +130,7 @@ def policy_divination(question_summary: str, route_decision: dict,
     Return needs_clarification or invalid_input WITHOUT drawing if rejected.
     Existing original cards/hexagrams are NEVER inputs to this new-cast tool.
     """
-    plan = route_from_policy(question_summary, route_decision, tarot_count)
+    plan = route_from_policy(question_id, route_decision, tarot_count)
     if plan.get("status") != "ready":
         return plan
     prepared = method_policy_output(plan, include_policy_excerpts)
@@ -139,7 +140,7 @@ def policy_divination(question_summary: str, route_decision: dict,
 @mcp.tool()
 def policy_plan_batch_chunks(items: list[dict],
                              chunk_size: int = DEFAULT_CHUNK_SIZE) -> dict:
-    """No-draw policy-first preflight. Every item needs a route_decision.
+    """No-draw policy-first preflight. Each item requires question_id and route_decision.
 
     Obtain get_routing_policy before decisions. Returns digest-bound groups,
     preserving the exact decisions without reclassifying by server keywords.
@@ -151,7 +152,7 @@ def policy_plan_batch_chunks(items: list[dict],
 @mcp.tool()
 def policy_batch_divination(items: list[dict],
                             expected_request_sha256: str | None = None) -> dict:
-    """Execute 1..12 policy-first independent casts, preserving raw receipts.
+    """Execute 1..12 policy-first casts by opaque question_id, preserving raw receipts.
 
     All items require explicit, pinned route_decision. Reject legacy auto
     and stale rule versions before RNG. Plan smaller chunks when relevant.

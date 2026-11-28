@@ -87,6 +87,8 @@ class MCPTransportSmokeTests(unittest.TestCase):
                                       'policy_plan_batch_chunks', 'policy_batch_divination',
                                       'derive_meihua', 'derive_liuyao', 'get_interpretation_policy'})
         self.assertIn('route_decision', tools['policy_divination']['inputSchema']['properties'])
+        self.assertIn('question_id', tools['policy_divination']['inputSchema']['properties'])
+        self.assertNotIn('question_summary', tools['policy_divination']['inputSchema']['properties'])
         self.assertIn('items', tools['policy_batch_divination']['inputSchema']['properties'])
         self.assertIn('chunk_size', tools['policy_plan_batch_chunks']['inputSchema']['properties'])
         self.assertIn('owner', tools['get_interpretation_policy']['inputSchema']['properties'])
@@ -113,7 +115,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
         with patch.object(service, 'ENGINE', spy):
             result = self.extract_cast(self.rpc('tools/call', {
                 'name': 'policy_divination',
-                'arguments': {'question_summary': '某項合作的階段演變',
+                'arguments': {'question_id': 'q_0123456789abcdef',
                               'route_decision': decision,
                               'include_policy_excerpts': False}}))
         self.assertEqual(result['selected_method'], 'meihua')
@@ -123,7 +125,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
         decision['policy_sha256'] = '0' * 64
         with patch.object(service, 'ENGINE', spy):
             rejected = service.policy_divination(
-                '某項合作的階段演變', decision)
+                'q_0123456789abcdef', decision)
         self.assertEqual(rejected['status'], 'invalid_input')
         self.assertEqual(spy.calls, [('meihua',)])
 
@@ -141,9 +143,9 @@ class MCPTransportSmokeTests(unittest.TestCase):
                     'selection_basis': 'policy_routing',
                     'has_completion_rule': False, 'has_horizon': False}
         items = [
-            {'label': 'T1', 'question_summary': '比較匿名方案的適配度',
+            {'question_id': 'q_0123456789abcdef',
              'route_decision': choose('tarot', 'psychology_comparison')},
-            {'label': 'M2', 'question_summary': '匿名合作的下一階段轉折',
+            {'question_id': 'q_fedcba9876543210',
              'route_decision': choose('meihua', 'process_evolution')},
         ]
         spy = ReceiptBridge()
@@ -171,13 +173,13 @@ class MCPTransportSmokeTests(unittest.TestCase):
                               'expected_request_sha256': chunk['request_sha256']}}, 221))
             self.assertEqual(result['status'], 'batch_completed')
             self.assertEqual(result['request_sha256'], chunk['request_sha256'])
-            self.assertEqual([r['label'] for r in result['receipts']], ['T1', 'M2'])
+            self.assertEqual([r['label'] for r in result['receipts']], ['q_0123456789abcdef', 'q_fedcba9876543210'])
             self.assertIn('policy_batch_divination', result['next_step'])
             self.assertNotIn('subsequent batch_divination', result['next_step'])
             self.assertEqual(spy.calls, ['tarot', 'meihua'])
 
             tampered = copy.deepcopy(chunk['items'])
-            tampered[0]['question_summary'] = '其他方案的比較'
+            tampered[0]['question_id'] = 'q_0011223344556677'
             denied = self.rpc('tools/call', {
                 'name': 'policy_batch_divination',
                 'arguments': {'items': tampered,
@@ -196,7 +198,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
                        and isinstance(obj, dict) and 'interpretation_policy_version' in obj), None)
         self.assertIsNotNone(status)
         self.assertEqual(status['interpretation_policy_version'], 'canonical-owner-parity-v1')
-        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.5.0-policy-first-routing')
+        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.0-opaque-question-id-rc')
         self.assertEqual(status['mcp_runtime_version'], service.MCP_RUNTIME_VERSION)
         capabilities = status['interpretation_policy_capabilities']
         self.assertEqual(capabilities['policy_read_tool'], 'get_interpretation_policy')
