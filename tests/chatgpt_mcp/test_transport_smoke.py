@@ -184,7 +184,12 @@ class MCPTransportSmokeTests(unittest.TestCase):
                 'name': 'policy_batch_divination',
                 'arguments': {'items': tampered,
                               'expected_request_sha256': chunk['request_sha256']}}, 222)
-            self.assertTrue(denied.get('isError', False), denied)
+            self.assertFalse(denied.get('isError', False), denied)
+            refused = unpack(denied)
+            self.assertEqual(refused['status'], 'invalid_input')
+            self.assertEqual(refused['reason_code'], 'CHUNK_REQUEST_DIGEST_MISMATCH')
+            self.assertEqual(refused['field'], 'expected_request_sha256')
+            self.assertIs(refused['cast_executed'], False)
             self.assertEqual(spy.calls, ['tarot', 'meihua'])
 
     def test_runtime_status_advertises_web_plugin_policy_parity_version(self):
@@ -198,7 +203,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
                        and isinstance(obj, dict) and 'interpretation_policy_version' in obj), None)
         self.assertIsNotNone(status)
         self.assertEqual(status['interpretation_policy_version'], 'canonical-owner-parity-v1')
-        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.0-opaque-question-id-rc')
+        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.1-policy-contract-errors-rc')
         self.assertEqual(status['mcp_runtime_version'], service.MCP_RUNTIME_VERSION)
         capabilities = status['interpretation_policy_capabilities']
         self.assertEqual(capabilities['policy_read_tool'], 'get_interpretation_policy')
@@ -676,7 +681,18 @@ class MCPTransportSmokeTests(unittest.TestCase):
                     response = self.rpc('tools/call', {
                         'name': 'get_interpretation_policy',
                         'arguments': {'method': method, 'owner': owner}})
-                    self.assertTrue(response.get('isError'), response)
+                    self.assertFalse(response.get('isError', False), response)
+                    candidates = [response.get('structuredContent')]
+                    candidates.extend(part.get('text') for part in response.get('content', [])
+                                      if isinstance(part, dict))
+                    obj = next((parsed for raw in candidates
+                                if isinstance((parsed := json.loads(raw)
+                                               if isinstance(raw, str) else raw), dict)
+                                and parsed.get('status') == 'invalid_input'), None)
+                    self.assertIsNotNone(obj, response)
+                    self.assertEqual(obj['field'] in ('owner', 'method'), True)
+                    self.assertIn('expected', obj)
+                    self.assertIs(obj['cast_executed'], False)
         self.assertEqual(fake.calls, [])
 
     def test_policy_validation_failure_prevents_rng(self):

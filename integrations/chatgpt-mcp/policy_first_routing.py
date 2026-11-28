@@ -33,11 +33,15 @@ def routing_identity() -> dict[str, str]:
             "routing_version": POLICY_ROUTE_VERSION}
 
 
-def _reject(status: str, reason_code: str, question: str | None = None) -> dict:
+def _reject(status: str, reason_code: str, question: str | None = None,
+            field: str | None = None, expected: Any = None) -> dict:
     result = {"status": status, "router_version": POLICY_ROUTE_VERSION,
-              "reason_code": reason_code}
+              "reason_code": reason_code, "cast_executed": False}
     if question is not None:
         result["question"] = question
+    if field is not None:
+        result["field"] = field
+        result["expected"] = expected
     return result
 
 
@@ -49,35 +53,51 @@ def route_from_policy(question_id: str, route_decision: dict,
     original question. The server cannot verify semantics or claimed overrides.
     """
     if not isinstance(question_id, str) or not QUESTION_ID_PATTERN.fullmatch(question_id):
-        return _reject("invalid_input", "invalid_opaque_question_id")
+        return _reject("invalid_input", "invalid_opaque_question_id",
+                       field="question_id", expected="q_[0-9a-f]{16,32}")
     if type(tarot_count) is not int or not 1 <= tarot_count <= 24:
-        return _reject("invalid_input", "invalid_tarot_count")
+        return _reject("invalid_input", "invalid_tarot_count",
+                       field="tarot_count", expected="integer 1..24")
     if not isinstance(route_decision, dict) or set(route_decision) != DECISION_KEYS:
-        return _reject("invalid_input", "invalid_route_decision_schema")
+        return _reject("invalid_input", "invalid_route_decision_schema",
+                       field="route_decision", expected=sorted(DECISION_KEYS))
     if (type(route_decision["has_completion_rule"]) is not bool
             or type(route_decision["has_horizon"]) is not bool):
-        return _reject("invalid_input", "boolean_flags_required")
+        return _reject("invalid_input", "boolean_flags_required",
+                       field="route_decision.has_completion_rule"
+                       if type(route_decision["has_completion_rule"]) is not bool
+                       else "route_decision.has_horizon", expected="boolean")
 
     identity = routing_identity()
     if (route_decision["source_commit"] != identity["source_commit"]
             or route_decision["policy_sha256"] != identity["policy_sha256"]):
-        return _reject("invalid_input", "ROUTING_POLICY_IDENTITY_MISMATCH")
+        return _reject("invalid_input", "ROUTING_POLICY_IDENTITY_MISMATCH",
+                       field="route_decision.source_commit"
+                       if route_decision["source_commit"] != identity["source_commit"]
+                       else "route_decision.policy_sha256",
+                       expected="exact values returned by get_routing_policy")
 
     method = route_decision["selected_method"]
     judgment = route_decision["judgment_function"]
     basis = route_decision["selection_basis"]
     if not isinstance(method, str) or method not in TOOLS:
-        return _reject("unsupported_method", "method_not_in_mcp_allowlist")
-    if (not isinstance(judgment, str)
-            or judgment not in {*FUNCTION_METHOD, "unclear"}
-            or not isinstance(basis, str) or basis not in ROUTE_BASIS):
-        return _reject("invalid_input", "invalid_route_function_or_basis")
+        return _reject("unsupported_method", "method_not_in_mcp_allowlist",
+                       field="route_decision.selected_method", expected=sorted(TOOLS))
+    if not isinstance(judgment, str) or judgment not in {*FUNCTION_METHOD, "unclear"}:
+        return _reject("invalid_input", "invalid_route_function_or_basis",
+                       field="route_decision.judgment_function",
+                       expected=sorted([*FUNCTION_METHOD, "unclear"]))
+    if not isinstance(basis, str) or basis not in ROUTE_BASIS:
+        return _reject("invalid_input", "invalid_route_function_or_basis",
+                       field="route_decision.selection_basis", expected=sorted(ROUTE_BASIS))
     if basis == "policy_routing":
         if judgment == "unclear":
             return _reject("needs_clarification", "judgment_function_unclear",
                            "你要看人物心理／選項比較、事件演變，還是具體事件的結果？")
         if FUNCTION_METHOD[judgment] != method:
-            return _reject("invalid_input", "ROUTE_FUNCTION_METHOD_MISMATCH")
+            return _reject("invalid_input", "ROUTE_FUNCTION_METHOD_MISMATCH",
+                           field="route_decision.selected_method",
+                           expected=FUNCTION_METHOD[judgment])
     # User overrides may legitimately differ from the default function.
     # Route execution MUST NOT quietly reinterpret the selected method.
     if method == "liuyao" and (

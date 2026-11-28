@@ -32,20 +32,21 @@ Palmistry, Astrology, Zi Wei or new methods simply because they appear on main.
   is not a functional MCP smoke-test result.
 - Palmistry, Astrology and Zi Wei remain outside the allowlist.
 
-## Git Sync MCP 1.6.0 opaque-ID candidate (not Production Stable)
+## Git Sync MCP 1.6.1 validation-contract candidate (not Production Stable)
 
-Current published Git Sync MCP 1.5.0 Stable: [git-sync-mcp-v1.5.0](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.5.0).
-Candidate identity: `1.6.0-opaque-question-id-rc`. The 1.5.0 Stable tag and runtime remain intact until separately promoted.
+Published Stable: [Git Sync MCP 1.6.0](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.0), verified at Production source `ca930f5a9718d32dea467570493287849b07c4a5`.
+The isolated 1.6.1 candidate reports `1.6.1-policy-contract-errors-rc`, but is not deployed or a Stable Tag/Release. Keep existing 1.6.0 Stable unchanged until independently promoted.
 
-**Privacy contract:** Question text, summaries, paraphrases, and content-derived hashes stay with ChatGPT. Assign a nonsemantic `question_id` matching `q_[0-9a-f]{16,32}`. Use unrelated random digits; never hash the question to form this ID. ID is for correlation, not authentication or idempotency.
+**Policy-first privacy boundary:** Question text, paraphrases and text-derived hashes remain with the caller. New casts use unrelated `question_id` matching `q_[0-9a-f]{16,32}`; IDs correlate receipts only, not idempotency or authentication. Legacy unadvertised entry points remain separate.
 
-1. Read `get_routing_policy()` fully; choose method, function, and contract locally. Copy the SHA-pinned source_commit and policy_sha256 into the seven-key `route_decision`.
-2. Call `policy_divination(question_id, route_decision, tarot_count=3, include_policy_excerpts=False)`. Server validates ID, pinned rule identity, function-method consistency and Liuyao completion/horizon flags before RNG, never receives text.
-3. For batch, send 1..12 objects `{question_id, route_decision, tarot_count?}` to `policy_plan_batch_chunks`, then send planned chunks unchanged to `policy_batch_divination` with `expected_request_sha256`. Returned receipt `label` equals the opaque ID. Reject changed/duplicate/malformed IDs, extra fields and inconsistent route decisions before any cast.
-4. Load full method owner and CHATGPT_OUTPUT.md once when interpreting. Single responses omit repeated policy excerpts by default; batch responses are already compact and preserve stochastic facts, receipt identity and hashes. Use `derive_meihua` or `derive_liuyao` for deterministic follow-up rather than re-casting.
-5. No server-side storage or exactly-once recovery. Preserve receipts; stop rather than retry on lost responses.
+1. **Contract discovery:** Call `get_routing_policy()` and read the full verified `METHOD_ROUTING.md`. Its `client_contract` additionally exposes exact seven-key `route_decision_schema`, complete `policy_batch_item_schema`, and batch limits. These schemas are derived from the actual runtime enums rather than an alternate policy source.
+2. **Exact string values:** `psychology_comparison` -> tarot; `process_evolution` -> meihua; `outcome_completion` -> liuyao. `unclear` requests clarification. The English noun `comparison` alone is **not** an accepted judgment_function. `selection_basis` is `policy_routing` or `user_method_override`.
+3. **Batch**: 1..12 independent items `{question_id, route_decision, tarot_count?}`; `chunk_size` 1..4 (default 3); `tarot_count` integer 1..24 (default 3). Four city-specific Tarot readings with counts 6/3/3/2 are **four items**, not 14. Preserve the position map locally before casting. Send only exact planned items and `expected_request_sha256` to `policy_batch_divination`.
+4. **Interpretation:** `get_interpretation_policy(method, owner, offset=0, max_chars=12000)` supports lowercase `tarot|meihua|liuyao`; owner must be a full exact `.md` name (e.g., `TAROT.md`). `max_chars` is an integer between 1 and 16000 inclusive. All 11 approved owners are listed in the tool schema description.
+5. **Failure observability:** New Policy-first preflight and invalid interpretation-owner parameters return `{status:"invalid_input",reason_code,field,expected,cast_executed:false,item_index?}` rather than opaque transport-level exceptions; malformed inputs are not echoed. Existing single-cast invalid statuses and no-RNG gate remain. Partial/randomized-batch failures preserve their separate receipt semantics; never automatically recast.
+6. **Compact output:** `policy_divination(...,include_policy_excerpts=false)` preserves raw casts and SHA provenance without repeatedly returning the full manual. To interpret, fetch full selected method owner and `CHATGPT_OUTPUT.md` as needed; deterministic derive calls do not recast.
 
-**Boundary:** A SHA-bound routing decision does not prove ChatGPT understood the private question. Only Tarot, Meihua and Liuyao casts are admitted. Legacy unadvertised tools remain unchanged for now; new Policy-first calls do not permit question text. Stochastic algorithms are unchanged.
+The 1.6.1 candidate changes API-contract discovery, input error visibility and tests only. It does not modify canonical policy owners, random draw engines or privacy/receipt storage semantics.
 
 ## Git Sync MCP stable runtime record (2026-11-04)
 

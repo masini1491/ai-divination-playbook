@@ -8,6 +8,7 @@ import hashlib
 import json
 from functools import lru_cache
 from pathlib import Path
+from policy_errors import PolicyInputError
 
 BASE = Path(__file__).resolve().parent
 METHOD_OWNERS = {'tarot': 'TAROT.md', 'meihua': 'MEIHUA.md', 'liuyao': 'LIUYAO.md'}
@@ -87,20 +88,20 @@ def get_policy_owner(method: str, owner: str, offset: int = 0, max_chars: int = 
     Caller must concatenate sequential chunks before claiming full coverage.
     """
     if method not in METHOD_OWNERS:
-        raise ValueError('unsupported method')
+        raise PolicyInputError('unsupported_policy_method', 'method', sorted(METHOD_OWNERS))
     if owner not in _bundle()['owners']:
-        raise ValueError('owner not allowlisted')
+        raise PolicyInputError('owner_not_allowlisted', 'owner', sorted(APPROVED_OWNERS))
     if owner in METHOD_OWNERS.values() and owner != METHOD_OWNERS[method]:
-        raise ValueError('method owner mismatch')
+        raise PolicyInputError('method_owner_mismatch', 'owner', METHOD_OWNERS[method])
     if type(offset) is not int or offset < 0:
-        raise ValueError('offset must be nonnegative integer')
+        raise PolicyInputError('invalid_policy_offset', 'offset', 'integer >= 0')
     if type(max_chars) is not int or max_chars < 1 or max_chars > 16000:
-        raise ValueError('max_chars must be integer 1..16000')
+        raise PolicyInputError('invalid_policy_max_chars', 'max_chars', 'integer 1..16000')
     pack = _bundle()
     entry = pack['owners'][owner]
     content = entry['content']
     if offset > len(content):
-        raise ValueError('offset beyond owner')
+        raise PolicyInputError('policy_offset_beyond_owner', 'offset', '0..total_chars')
     end = min(offset + max_chars, len(content))
     return {'source_commit': pack['source_commit'], 'profile_id': pack['profile_id'],
             'method': method, 'owner': owner, 'sha256': entry['sha256'],

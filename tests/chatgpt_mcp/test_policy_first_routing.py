@@ -174,9 +174,90 @@ class PolicyFirstRoutingTests(unittest.TestCase):
             self.assertNotIn("method_override", ch["items"][0])
             self.assertEqual(ch["request_sha256"], _stable_hash(ch["items"]))
             self.assertEqual(validate_batch(ch["items"], policy_first=True)[0]["plan"]["status"], "ready")
-        with self.assertRaisesRegex(ValueError, "CHUNK_REQUEST_DIGEST_MISMATCH"):
-            execute_batch(items[:1], lambda: FakeBridge(),
-                          expected_request_sha256="0" * 64, policy_first=True)
+        mismatch = execute_batch(items[:1], lambda: FakeBridge(),
+                                 expected_request_sha256="0" * 64, policy_first=True)
+        self.assertEqual(mismatch["reason_code"], "CHUNK_REQUEST_DIGEST_MISMATCH")
+        self.assertIs(mismatch["cast_executed"], False)
+
+    def test_seven_reported_invalid_inputs_and_four_city_plan(self):
+        import json
+        from policy_adapter import get_policy_owner
+        from auto_routing import FUNCTION_METHOD
+        from policy_errors import PolicyInputError
+
+        p = service.get_routing_policy()
+        contract = p["client_contract"]
+        self.assertEqual(contract["judgment_function_method_map"], FUNCTION_METHOD)
+        self.assertEqual(
+            contract["route_decision_schema"]["properties"]["judgment_function"]["enum"],
+            ["outcome_completion", "process_evolution", "psychology_comparison", "unclear"])
+        self.assertEqual(contract["batch_limits"]["max_items"], 12)
+        self.assertEqual(contract["batch_limits"]["max_chunk_size"], 4)
+        self.assertEqual(contract["policy_batch_item_schema"]["required"],
+                         ["question_id", "route_decision"])
+
+        # Real world failed reading of canonical owner: all 4 cases should
+        # now expose actionable field + expected without echoing values.
+        for method, owner, max_chars, field in (
+                ("tarot", "TAROT.md", 24000, "max_chars"),
+                ("Tarot", "TAROT.md", 12000, "method"),
+                ("tarot", "TAROT", 12000, "owner"),
+                ("Tarot", "TAROT", 12000, "method")):
+            with self.subTest(method=method, owner=owner, max_chars=max_chars):
+                answer = service.get_interpretation_policy(method, owner, max_chars=max_chars)
+                self.assertEqual(answer["status"], "invalid_input")
+                self.assertEqual(answer["field"], field)
+                self.assertIs(answer["cast_executed"], False)
+        good = service.get_interpretation_policy("tarot", "TAROT.md", max_chars=12000)
+        self.assertTrue(good["complete"])
+
+        bad_decision = decision("tarot", "comparison", completion=True, horizon=True)
+        four = [
+            {"question_id": f"q_{i:016x}", "route_decision": bad_decision,
+             "tarot_count": count}
+            for i, count in enumerate((6, 3, 3, 2), start=1)
+        ]
+        fake = FakeBridge()
+        for attempt in (four, four[:1]):
+            with self.subTest(number_of_items=len(attempt)):
+                response = service.policy_plan_batch_chunks(attempt, chunk_size=2)
+                self.assertEqual(response["status"], "invalid_input")
+                self.assertEqual(response["reason_code"], "invalid_route_function_or_basis")
+                self.assertEqual(response["item_index"], 0)
+                self.assertEqual(response["field"],
+                                 "items[0].route_decision.judgment_function")
+                self.assertIn("psychology_comparison", response["expected"])
+                self.assertFalse(response["cast_executed"])
+        single = service.policy_divination(four[0]["question_id"], bad_decision, 6)
+        self.assertEqual(single["reason_code"], "invalid_route_function_or_basis")
+        self.assertEqual(single["field"], "route_decision.judgment_function")
+        self.assertFalse(single["cast_executed"])
+
+        valid = [{**item, "route_decision": decision(
+            "tarot", "psychology_comparison", completion=True, horizon=True)}
+                 for item in four]
+        planned = service.policy_plan_batch_chunks(valid, chunk_size=4)
+        self.assertEqual(planned["status"], "planned_no_cast")
+        self.assertEqual(planned["total_items"], 4)
+        self.assertEqual([x["tarot_count"] for x in planned["chunks"][0]["items"]],
+                         [6, 3, 3, 2])
+        self.assertEqual(planned["chunks"][0]["request_sha256"],
+                         _stable_hash(planned["chunks"][0]["items"]))
+        # Inject a rejected extra field, duplicate and digest mismatch.
+        extra = service.policy_plan_batch_chunks(
+            [{**valid[0], "question_summary": ""}])
+        self.assertEqual(extra["reason_code"], "POLICY_FIRST_ROUTE_REQUIRED")
+        self.assertEqual(extra["field"], "items[0].question_summary")
+        for batch, keyword in ((valid * 4, "BATCH_ITEM_LIMIT_EXCEEDED"),
+                               ([valid[0], valid[0]], "duplicate_question_id")):
+            response = service.policy_plan_batch_chunks(batch)
+            self.assertEqual(response["reason_code"], keyword)
+            self.assertFalse(response["cast_executed"])
+        with patch.object(service, "_bridge", lambda: fake):
+            mismatch = service.policy_batch_divination(
+                planned["chunks"][0]["items"], expected_request_sha256="0" * 64)
+        self.assertEqual(mismatch["reason_code"], "CHUNK_REQUEST_DIGEST_MISMATCH")
+        self.assertEqual(fake.calls, [])
 
     def test_bad_second_batch_item_blocks_every_cast(self):
         items = [
