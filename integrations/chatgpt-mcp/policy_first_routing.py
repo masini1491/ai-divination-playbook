@@ -7,12 +7,14 @@ Hash identity does NOT prove the model understood the natural-language policy.
 from __future__ import annotations
 import hashlib
 import json
+import re
 from typing import Any
 
-from auto_routing import FUNCTION_METHOD, TOOLS, _PII, _DATE
+from auto_routing import FUNCTION_METHOD, TOOLS
 from policy_adapter import _bundle
 
 POLICY_ROUTE_VERSION = "policy-first-v1"
+QUESTION_ID_PATTERN = re.compile(r"^q_[0-9a-f]{16,32}$")
 ROUTE_BASIS = frozenset({"policy_routing", "user_method_override"})
 DECISION_KEYS = frozenset({
     "source_commit", "policy_sha256", "selected_method",
@@ -39,20 +41,15 @@ def _reject(status: str, reason_code: str, question: str | None = None) -> dict:
     return result
 
 
-def route_from_policy(question_summary: str, route_decision: dict,
+def route_from_policy(question_id: str, route_decision: dict,
                       tarot_count: int = 3) -> dict[str, Any]:
-    """Validate caller-selected route WITHOUT keyword-reclassifying the question.
+    """Verify a caller-selected route without receiving any question text.
 
-    Reject/clarify before invoking the stochastic engine. An explicit-method
-    claim must actually reflect a user override; server cannot verify the
-    private original question from the intentionally anonymous summary.
+    question_id is an opaque client-local identifier, never a digest of the
+    original question. The server cannot verify semantics or claimed overrides.
     """
-    if (not isinstance(question_summary, str)
-            or not 1 <= len(question_summary) <= 100
-            or not question_summary.strip()):
-        return _reject("invalid_input", "invalid_anonymous_summary")
-    if _PII.search(_DATE.sub("", question_summary)):
-        return _reject("invalid_input", "possible_contact_or_url")
+    if not isinstance(question_id, str) or not QUESTION_ID_PATTERN.fullmatch(question_id):
+        return _reject("invalid_input", "invalid_opaque_question_id")
     if type(tarot_count) is not int or not 1 <= tarot_count <= 24:
         return _reject("invalid_input", "invalid_tarot_count")
     if not isinstance(route_decision, dict) or set(route_decision) != DECISION_KEYS:
@@ -90,13 +87,14 @@ def route_from_policy(question_summary: str, route_decision: dict,
                        "請確認這件事的可驗證完成條件與判定期限。")
 
     ticket = hashlib.sha256(json.dumps(
-        {"question_summary": question_summary, "decision": route_decision,
+        {"question_id": question_id, "decision": route_decision,
          "tarot_count": tarot_count},
         sort_keys=True, ensure_ascii=False, separators=(",", ":")
     ).encode("utf-8")).hexdigest()
     return {
         "status": "ready",
         "router_version": POLICY_ROUTE_VERSION,
+        "question_id": question_id,
         "routing_source": "client_canonical_policy_read",
         "selection_reason": basis,
         "judgment_function": judgment,

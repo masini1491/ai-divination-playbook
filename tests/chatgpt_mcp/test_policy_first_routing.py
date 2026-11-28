@@ -54,33 +54,32 @@ class PolicyFirstRoutingTests(unittest.TestCase):
         self.assertGreater(len(p["text"]), 8000)
 
     def test_policy_first_methods_not_server_keyword_classification(self):
-        for method, function, summary in (
-            ("tarot", "psychology_comparison", "某項方案主觀適配度的比較"),
-            ("meihua", "process_evolution", "某項合作的階段轉折"),
-            ("liuyao", "outcome_completion", "某項申請期限內是否核准"),
+        for method, function, question_id in (
+            ("tarot", "psychology_comparison", "q_0123456789abcdef"),
+            ("meihua", "process_evolution", "q_fedcba9876543210"),
+            ("liuyao", "outcome_completion", "q_0011223344556677"),
         ):
             with self.subTest(method=method):
                 d = decision(method, function, completion=method == "liuyao",
                              horizon=method == "liuyao")
-                p = route_from_policy(summary, d)
+                p = route_from_policy(question_id, d)
                 self.assertEqual(p["status"], "ready")
                 self.assertEqual(p["selected_method"], method)
                 self.assertEqual(p["routing_source"], "client_canonical_policy_read")
                 self.assertEqual(len(p["route_request_sha256"]), 64)
 
-    def test_no_text_classification_override_rewriting(self):
-        # The server must not silently override a policy-approved method
-        # because a phrase also matches its legacy regex classifier.
-        p = route_from_policy("某項合作是否應該調整與發展", decision("tarot"))
+    def test_opaque_id_does_not_affect_method_selection(self):
+        # Only the explicit decision controls the selected method.
+        p = route_from_policy("q_0123456789abcdef", decision("tarot"))
         self.assertEqual(p["selected_method"], "tarot")
         self.assertEqual(p["selection_reason"], "policy_routing")
 
     def test_explicit_method_override_and_no_auto_fallback(self):
         p = route_from_policy(
-            "用塔羅看某事件是否順利",
+            "q_0123456789abcdef",
             decision("tarot", "outcome_completion", "user_method_override"))
         self.assertEqual((p["status"], p["selected_method"]), ("ready", "tarot"))
-        bad = route_from_policy("使用占星判斷",
+        bad = route_from_policy("q_0123456789abcdef",
                                 decision("astrology", "unclear", "user_method_override"))
         self.assertEqual(bad["status"], "unsupported_method")
 
@@ -93,7 +92,7 @@ class PolicyFirstRoutingTests(unittest.TestCase):
             with self.subTest(key=key, value=value):
                 d = decision()
                 d[key] = value
-                p = route_from_policy("某人目前如何看待合作", d)
+                p = route_from_policy("q_0123456789abcdef", d)
                 self.assertNotEqual(p["status"], "ready")
                 self.assertEqual(execute_auto_route(p, lambda: fake), p)
         self.assertEqual(fake.calls, [])
@@ -111,22 +110,23 @@ class PolicyFirstRoutingTests(unittest.TestCase):
         ]
         for d in bad:
             with self.subTest(d=d):
-                p = route_from_policy("某項匿名事件的測試", d)
+                p = route_from_policy("q_0123456789abcdef", d)
                 self.assertIn(p["status"], {"invalid_input", "needs_clarification"})
                 execute_auto_route(p, lambda: fake)
         self.assertEqual(fake.calls, [])
 
-    def test_no_private_contact_or_empty_summary(self):
-        for summary in ("", "https://example.com", "請聯繫0912345678"):
-            p = route_from_policy(summary, decision())
+    def test_opaque_ids_reject_text_contacts_and_bad_format(self):
+        for question_id in ("", "https://example.com", "請聯繫0912345678",
+                            "q_0123", "q_0123456789abcdeG", "q_" + "a" * 33):
+            p = route_from_policy(question_id, decision())
             self.assertEqual(p["status"], "invalid_input")
 
     def test_single_service_uses_fake_bridge_once(self):
         fake = FakeBridge()
         with patch.object(service, "_bridge", lambda: fake):
-            cast = service.policy_divination("某項計畫的適配比較", decision())
+            cast = service.policy_divination("q_0123456789abcdef", decision())
             missing = service.policy_divination(
-                "某事件核准與否",
+                "q_0123456789abcdef",
                 decision("liuyao", "outcome_completion", completion=True))
         self.assertEqual(cast["status"], "cast_completed")
         self.assertEqual(cast["selected_method"], "tarot")
@@ -135,9 +135,9 @@ class PolicyFirstRoutingTests(unittest.TestCase):
 
     def test_batch_requires_policy_decision_and_has_no_legacy_autoroute(self):
         items = [
-            {"label": "T1", "question_summary": "方案適配比較",
+            {"question_id": "q_0123456789abcdef",
              "route_decision": decision()},
-            {"label": "M2", "question_summary": "合作關係轉折",
+            {"question_id": "q_fedcba9876543210",
              "route_decision": decision("meihua", "process_evolution")},
         ]
         plans = validate_batch(items, policy_first=True)
@@ -147,15 +147,19 @@ class PolicyFirstRoutingTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "POLICY_FIRST_ROUTE_REQUIRED"):
             validate_batch(bad, policy_first=True)
         with self.assertRaisesRegex(ValueError, "POLICY_FIRST_ROUTE_REQUIRED"):
-            validate_batch([{"label": "T1", "question_summary": "比較"}], policy_first=True)
+            validate_batch([{"question_id": "q_0123456789abcdef"}], policy_first=True)
         with self.assertRaisesRegex(ValueError, "POLICY_FIRST_API_REQUIRED"):
             validate_batch(items, policy_first=False)
+        with self.assertRaisesRegex(ValueError, "POLICY_FIRST_ROUTE_REQUIRED"):
+            validate_batch([{**items[0], "question_summary": "private text"}], policy_first=True)
+        with self.assertRaisesRegex(ValueError, "invalid_opaque_question_id"):
+            validate_batch([{**items[0], "question_id": "private text"}], policy_first=True)
 
     def test_chunk_keeps_exact_decision_and_digest_unchanged(self):
         items = [
-            {"label": "T1", "question_summary": "方案適配比較",
+            {"question_id": "q_0123456789abcdef",
              "route_decision": decision()},
-            {"label": "L2", "question_summary": "期限內是否完成申請",
+            {"question_id": "q_fedcba9876543210",
              "route_decision": decision("liuyao", "outcome_completion", completion=True, horizon=True)},
         ]
         plan = plan_chunks(items, chunk_size=1, policy_first=True)
@@ -165,6 +169,8 @@ class PolicyFirstRoutingTests(unittest.TestCase):
         self.assertEqual(plan["chunk_count"], 2)
         for index, ch in enumerate(plan["chunks"]):
             self.assertEqual(ch["items"][0]["route_decision"], items[index]["route_decision"])
+            self.assertEqual(ch["items"][0]["question_id"], items[index]["question_id"])
+            self.assertNotIn("question_summary", str(ch["items"][0]))
             self.assertNotIn("method_override", ch["items"][0])
             self.assertEqual(ch["request_sha256"], _stable_hash(ch["items"]))
             self.assertEqual(validate_batch(ch["items"], policy_first=True)[0]["plan"]["status"], "ready")
@@ -174,8 +180,8 @@ class PolicyFirstRoutingTests(unittest.TestCase):
 
     def test_bad_second_batch_item_blocks_every_cast(self):
         items = [
-            {"label": "T1", "question_summary": "方案適配比較", "route_decision": decision()},
-            {"label": "L2", "question_summary": "期限內是否完成",
+            {"question_id": "q_0123456789abcdef", "route_decision": decision()},
+            {"question_id": "q_fedcba9876543210",
              "route_decision": decision("liuyao", "outcome_completion", completion=True)},
         ]
         fake = FakeBridge()
@@ -183,11 +189,18 @@ class PolicyFirstRoutingTests(unittest.TestCase):
             execute_batch(items, lambda: fake, policy_first=True)
         self.assertEqual(fake.calls, [])
 
+    def test_policy_request_hash_binds_opaque_id_without_question_text(self):
+        first = route_from_policy("q_0123456789abcdef", decision())
+        second = route_from_policy("q_fedcba9876543210", decision())
+        self.assertNotEqual(first["route_request_sha256"], second["route_request_sha256"])
+        self.assertNotIn("question_summary", str(first))
+        self.assertEqual(first["question_id"], "q_0123456789abcdef")
+
     def test_policy_integrity_fail_closed_before_rng(self):
         fake = FakeBridge()
         with patch("policy_first_routing._bundle", side_effect=RuntimeError("POLICY_DIGEST_MISMATCH")):
             with self.assertRaisesRegex(RuntimeError, "POLICY_DIGEST_MISMATCH"):
-                service.policy_divination("匿名比較", decision())
+                service.policy_divination("q_0123456789abcdef", decision())
         self.assertEqual(fake.calls, [])
 
 

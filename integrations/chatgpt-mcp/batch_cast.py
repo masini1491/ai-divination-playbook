@@ -21,6 +21,7 @@ MAX_BATCH = 12
 MAX_SUMMARY_CHARS = 100
 RECEIPT_FORMAT = "compact-original-cast-v2"
 _LABEL = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$")
+_POLICY_KEYS = frozenset({"question_id", "route_decision", "tarot_count"})
 _ALLOWED_KEYS = frozenset({
     "label", "question_summary", "method_override", "has_completion_rule",
     "has_horizon", "tarot_count", "route_decision",
@@ -47,36 +48,42 @@ def _stable_hash(value: Any) -> str:
 
 
 def validate_batch(items: Any, policy_first: bool = False) -> list[dict]:
-    """Preflight the WHOLE mixed-method request before any RNG is consumed."""
+    """Preflight the entire batch before consuming any randomness."""
     if not isinstance(items, list) or not 1 <= len(items) <= MAX_BATCH:
         raise ValueError(f"batch items must contain 1..{MAX_BATCH} independent questions")
     labels: set[str] = set()
     approved = []
     for item in items:
-        if not isinstance(item, dict) or set(item) - _ALLOWED_KEYS:
-            raise ValueError("each item must be an object containing only approved fields")
-        label = item.get("label")
-        if not isinstance(label, str) or not _LABEL.fullmatch(label) or label in labels:
-            raise ValueError("each item requires a unique ASCII label of 1..32 characters")
-        labels.add(label)
-        summary = item.get("question_summary")
-        if not isinstance(summary, str) or len(summary) > MAX_SUMMARY_CHARS:
-            raise ValueError(f"{label}: anonymous question_summary must have <= {MAX_SUMMARY_CHARS} chars")
+        if not isinstance(item, dict):
+            raise ValueError("each item must be an object")
         if policy_first:
-            if ("method_override" in item or "route_decision" not in item
-                    or "has_completion_rule" in item or "has_horizon" in item):
-                raise ValueError(f"{label}: POLICY_FIRST_ROUTE_REQUIRED")
-            plan = route_from_policy(summary, item["route_decision"],
+            if set(item) - _POLICY_KEYS or "route_decision" not in item:
+                raise ValueError("POLICY_FIRST_ROUTE_REQUIRED")
+            label = item.get("question_id")
+            plan = route_from_policy(label, item["route_decision"],
                                      tarot_count=item.get("tarot_count", 3))
+            if plan.get("reason_code") == "invalid_opaque_question_id":
+                raise ValueError("invalid_opaque_question_id")
         else:
-            if "route_decision" in item:
-                raise ValueError(f"{label}: POLICY_FIRST_API_REQUIRED")
+            if "route_decision" in item or "question_id" in item:
+                raise ValueError("POLICY_FIRST_API_REQUIRED")
+            if set(item) - _ALLOWED_KEYS:
+                raise ValueError("each item must be an object containing only approved fields")
+            label = item.get("label")
+            if not isinstance(label, str) or not _LABEL.fullmatch(label):
+                raise ValueError("each item requires an ASCII label of 1..32 characters")
+            summary = item.get("question_summary")
+            if not isinstance(summary, str) or len(summary) > MAX_SUMMARY_CHARS:
+                raise ValueError(f"{label}: anonymous question_summary must have <= {MAX_SUMMARY_CHARS} chars")
             plan = route_from_summary(
                 summary, method_override=item.get("method_override", "auto"),
                 has_horizon=item.get("has_horizon", False),
                 has_completion_rule=item.get("has_completion_rule", False),
                 tarot_count=item.get("tarot_count", 3),
             )
+        if label in labels:
+            raise ValueError("each item requires a unique question identifier")
+        labels.add(label)
         if plan.get("status") == "needs_clarification":
             raise BatchClarificationRequired(label, plan)
         if plan.get("status") != "ready":

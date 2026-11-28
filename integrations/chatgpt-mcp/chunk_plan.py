@@ -32,15 +32,14 @@ def plan_chunks(items: Any, chunk_size: int=DEFAULT_CHUNK_SIZE,
                 "question":missing.question,
                 "next_step":"Clarify this item and plan the full batch again. No cast occurred."}
     # Return exact normalized input objects for the next calls; never infer a
-    # method from a summary a second time in this plan.
+    # method from a legacy summary a second time in this plan.
     normalized=[]
     for entry,original in zip(plans,items):
         plan=entry["plan"]
         if policy_first:
             # Preserve exact reviewed decision; never regex-reclassify.
             normalized.append({
-                "label": entry["label"],
-                "question_summary": original["question_summary"],
+                "question_id": original["question_id"],
                 "route_decision": dict(original["route_decision"]),
                 "tarot_count": plan["tarot_count"] if plan["selected_method"] == "tarot" else 3,
             })
@@ -63,7 +62,7 @@ def plan_chunks(items: Any, chunk_size: int=DEFAULT_CHUNK_SIZE,
     chunks=[]
     for start in range(0,len(normalized),chunk_size):
         group=normalized[start:start+chunk_size]
-        chunks.append({"chunk_index":len(chunks),"labels":[x["label"] for x in group],
+        chunks.append({"chunk_index":len(chunks),"labels":[x["question_id" if policy_first else "label"] for x in group],
              "items":group,"request_sha256":_digest(group)})
     cast_tool = "policy_batch_divination" if policy_first else "batch_divination"
     return {"status":"planned_no_cast","protocol":PROTOCOL,
