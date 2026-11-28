@@ -62,7 +62,7 @@ def plan_chunks(items: Any, chunk_size: int=DEFAULT_CHUNK_SIZE,
     chunks=[]
     for start in range(0,len(normalized),chunk_size):
         group=normalized[start:start+chunk_size]
-        chunks.append({"chunk_index":len(chunks),"labels":[x["label"] for x in group],
+        chunks.append({"chunk_index":len(chunks),"labels":[x["question_id" if policy_first else "label"] for x in group],
              "items":group,"request_sha256":_digest(group)})
     cast_tool = "policy_batch_divination" if policy_first else "batch_divination"
     return {"status":"planned_no_cast","protocol":PROTOCOL,
