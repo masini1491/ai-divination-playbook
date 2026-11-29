@@ -9,6 +9,7 @@ import os
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from public_guard import PublicGuard
+from auto_routing import execute_auto_route  # executes a prevalidated Policy-first plan; does not route text
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from bridge import DivinationBridge, SOURCE_COMMIT
