@@ -9,14 +9,12 @@ import os
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, PlainTextResponse
 from public_guard import PublicGuard
-from auto_routing import route_from_summary, execute_auto_route, ROUTER_VERSION
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 from bridge import DivinationBridge, SOURCE_COMMIT
 from policy_adapter import policy_identity, get_policy_owner, _bundle
 from policy_first_routing import (routing_identity, route_from_policy, DECISION_KEYS,
                                   ROUTE_BASIS, QUESTION_ID_PATTERN)
-from response_format import method_policy_output
 from batch_cast import execute_batch, MAX_BATCH, RECEIPT_FORMAT
 from auto_routing import FUNCTION_METHOD, TOOLS
 from policy_errors import PolicyInputError
@@ -24,7 +22,7 @@ from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE
 
 BASE = Path(__file__).resolve().parent
 ENGINE = DivinationBridge(BASE / "canonical-repo")
-MCP_RUNTIME_VERSION = "1.6.1-policy-contract-errors-rc"
+MCP_RUNTIME_VERSION = "1.6.2-policy-first-only-rc"
 INTERPRETATION_POLICY_VERSION = "canonical-owner-parity-v1"
 
 mcp = MCPServer(
@@ -36,11 +34,11 @@ mcp = MCPServer(
         "For NEW readings first call get_routing_policy, read the complete SHA-pinned METHOD_ROUTING.md and decide the primary judgment function. "
         "Then use policy_divination or policy_plan_batch_chunks / policy_batch_divination with the exact source_commit and policy_sha256; "
         "the server checks structural consistency and will not keyword-reclassify policy-first requests. "
-        "Legacy auto_divination is callable only for existing clients and is NOT the preferred new reading route. "
+        "Legacy auto_divination, legacy batches and direct raw stochastic MCP tools are retired; use Policy-first only. "
         "Never send question text or its hash to MCP; new casts require only an opaque q_ + hex question_id. "
         "Do not redraw existing facts or invent failed casts. "
-        "For existing fixed cards or hexagrams, set existing_cast=true with the known method_override "
-        "to obtain pinned interpretation rules without any new draw/cast. "
+        "For existing fixed cards or hexagrams, fetch their pinned method and output owners via "
+        "get_interpretation_policy; do not recast the existing facts. "
         "For interpretation, use the full pinned method owner plus CHATGPT_OUTPUT.md from method_policy. "
         "If excerpts are omitted or an applicable conditional owner is truncated, "
         "call get_interpretation_policy to retrieve exact text before making claims. "
@@ -89,10 +87,13 @@ def runtime_status() -> dict:
                 "enabled_methods": ["tarot", "meihua", "liuyao"],
             },
             "methods": ["tarot", "plum", "liuyao"], "routing": "policy-first-v1",
-            "legacy_router_version": ROUTER_VERSION,
             "routing_authority": "client_canonical_policy_read",
             "routing_policy_tool": "get_routing_policy",
             "advertised_auto_tool": "policy_divination",
+            "policy_first_only": True,
+            "retired_stochastic_tools": ["auto_divination", "plan_batch_chunks",
+                                         "batch_divination", "draw_tarot", "cast_meihua",
+                                         "cast_liuyao"],
             "policy_pack": policy_identity(), "storage": "none"}
 
 
@@ -210,92 +211,6 @@ def policy_batch_divination(items: list[dict],
 
 
 @mcp.tool()
-def auto_divination(
-    question_summary: str,
-    method_override: str = "auto",
-    existing_cast: bool = False,
-    has_completion_rule: bool = False,
-    has_horizon: bool = False,
-    tarot_count: int = 3,
-    include_policy_excerpts: bool = True,
-) -> dict:
-    """LEGACY COMPATIBILITY ONLY: server keyword routes the question. For NEW readings read get_routing_policy and call policy_divination instead.
-
-    First rewrite the user's question locally as a short, anonymized INTENT
-    SUMMARY, e.g. `長期關係後續如何發展`, not private names or conversation text.
-    Send ONLY that summary. Server determines:
-    - motives, feelings, choices, comparisons -> Tarot
-    - evolution, longer-term direction, turning points -> Meihua
-    - ONE concrete verifiable event with outcome criterion and deadline -> Liuyao
-    Default policy includes full canonical method and output owners. Other
-    conditional owners may be truncated. To apply omitted sections, call
-    get_interpretation_policy with exact owner and sequential offsets.
-    When reinterpreting a fixed existing cast, set existing_cast=true and
-    method_override to its known method; this returns policy without recasting.
-    Set include_policy_excerpts=false for a compact evidence response: identical
-    cast_result with policy identity only; fetch full policy before interpreting.
-    A time window alone never implies Liuyao. Respect method_override when user
-    explicitly requests tarot/meihua/liuyao. Flags has_completion_rule and
-    has_horizon supplement the de-identified summary; if missing for Liuyao,
-    ask one clarification without casting. Existing casts are NEVER redrawn.
-    Stop on unsupported astrology/ziwei; don't silently substitute tools.
-    When status=cast_completed, read original cast_result. Otherwise NO CAST.
-    The original raw methods remain callable for backward compatibility but
-    are not advertised in tools/list to fresh ChatGPT MCP scans.
-    """
-    plan = route_from_summary(
-        question_summary=question_summary, method_override=method_override,
-        existing_cast=existing_cast, has_completion_rule=has_completion_rule,
-        has_horizon=has_horizon, tarot_count=tarot_count,
-    )
-    # Resolve and verify applicable pinned policy BEFORE any stochastic cast.
-    # Missing/tampered policy must not consume RNG or create a partial reading.
-    prepared = method_policy_output(plan, include_policy_excerpts)
-    return execute_auto_route(prepared, _bridge)
-
-
-@mcp.tool()
-def plan_batch_chunks(items: list[dict], chunk_size: int = DEFAULT_CHUNK_SIZE) -> dict:
-    """LEGACY nonrandom preflight; new clients should use policy_plan_batch_chunks.
-
-    Returns up to four-item independently acknowledged batch_divination chunks
-    and SHA-256 digests of normalized requests. This is NOT a reservation,
-    persisted job, execution, exactly-once guarantee, or lost-result recovery.
-    Wait for each complete receipt group before starting the next; if a response
-    is lost, STOP and report ambiguity instead of re-casting automatically.
-    """
-    return plan_chunks(items, chunk_size)
-
-
-@mcp.tool()
-def batch_divination(items: list[dict], expected_request_sha256: str | None = None) -> dict:
-    """LEGACY COMPATIBILITY ONLY for 2–12 independent readings; new clients should call get_routing_policy then policy_plan_batch_chunks and policy_batch_divination.
-
-    Each item selects its own method (auto/tarot/meihua/liuyao) and receives
-    one independent cast in its supplied order. Separate batch_divination and
-    auto_divination calls may be interleaved freely: unique batch_id and
-    receipt_id distinguish repeated labels across calls. The caller must
-    preserve receipt records before subsequent calls or interpretation.
-
-    Supply [{label, question_summary, method_override?, has_completion_rule?,
-    has_horizon?, tarot_count?}]. Every label is unique, anonymized and stable.
-    Validates ALL items before drawing; one independent canonical cast per item.
-    Returns a compact, labeled original stochastic-fact receipt for EACH item
-    including cards, A/B numbers, or six raw lines + coin triples, timestamps,
-    provenance and SHA-256 bound to batch identity. Other deterministic chart
-    details are deliberately omitted; use derive_meihua/derive_liuyao after
-    preserving receipts. No repeated rule excerpts. Preserve every receipt
-    immediately before interpreting; receipts are NOT server-persisted.
-    For a plan_batch_chunks request, pass its request_sha256 as
-    expected_request_sha256 to fail BEFORE any random cast if the exact
-    planned items changed. This is an integrity check, NOT idempotency.
-    A partial failure returns completed receipts; NEVER retry completed labels.
-    Get full method/output rules separately once per distinct method.
-    """
-    return execute_batch(items, _bridge, expected_request_sha256)
-
-
-@mcp.tool()
 def get_interpretation_policy(method: str, owner: str, offset: int = 0,
                               max_chars: int = 12000) -> dict:
     """Read verified interpretation policy without drawing.
@@ -316,24 +231,6 @@ def get_interpretation_policy(method: str, owner: str, offset: int = 0,
         return get_policy_owner(method, owner, offset, max_chars)
     except PolicyInputError as error:
         return error.as_response()
-
-
-@mcp.tool()
-def draw_tarot(count: int = 3) -> dict:
-    """Draw 1 to 24 Tarot cards using the pinned canonical stochastic engine."""
-    return _bridge().draw_tarot(count)
-
-
-@mcp.tool()
-def cast_meihua() -> dict:
-    """Cast Meihua A/B using canonical randomness and derive mutual/changed hexagrams."""
-    return _bridge().cast_meihua()
-
-
-@mcp.tool()
-def cast_liuyao() -> dict:
-    """Cast six three-coin lines and derive canonical Liuyao chart/calendar facts."""
-    return _bridge().cast_liuyao()
 
 
 @mcp.tool()

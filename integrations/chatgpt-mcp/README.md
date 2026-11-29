@@ -32,10 +32,33 @@ Palmistry, Astrology, Zi Wei or new methods simply because they appear on main.
   is not a functional MCP smoke-test result.
 - Palmistry, Astrology and Zi Wei remain outside the allowlist.
 
-## Git Sync MCP 1.6.1 validation-contract candidate (not Production Stable)
+## Git Sync MCP 1.6.2 Policy-first-only retirement candidate (not Stable)
 
-Published Stable: [Git Sync MCP 1.6.0](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.0), verified at Production source `ca930f5a9718d32dea467570493287849b07c4a5`.
-The isolated 1.6.1 candidate reports `1.6.1-policy-contract-errors-rc`, but is not deployed or a Stable Tag/Release. Keep existing 1.6.0 Stable unchanged until independently promoted.
+**Published baseline:** [Git Sync MCP 1.6.1 Stable](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.1), canonical MCP source `cfa36d16b088120b861da77e4f8f9b084d73a839`.
+
+The 1.6.2 isolated candidate retires all six non-Policy-first MCP entrypoints:
+`auto_divination`, `plan_batch_chunks`, `batch_divination`,
+`draw_tarot`, `cast_meihua`, and `cast_liuyao`.
+They are no longer registered, not merely hidden from `tools/list`.
+Stale `tools/call` invocations fail with no RNG consumption. This is an
+intentional breaking change for clients using former legacy tool names.
+
+The only registered tools are `runtime_status`, `get_routing_policy`,
+`policy_divination`, `policy_plan_batch_chunks`, `policy_batch_divination`,
+`get_interpretation_policy`, `derive_meihua`, and `derive_liuyao`.
+New casts require a client-selected, SHA-pinned Policy-first route decision
+and opaque question ID. Reinterpretation of existing cards/hexagrams uses
+`get_interpretation_policy` and existing facts, without recasting.
+Pure internal legacy routing and batch regression helpers remain independent
+of the accessible MCP API. Canonical randomizer, policy owner files, and
+generated source manifests are unchanged.
+
+This candidate is an unmerged PR until its exact revision passes required CI
+and the user authorizes separate release/promote actions.
+
+## Git Sync MCP 1.6.1 Stable (published)
+
+Published Stable: [Git Sync MCP 1.6.1](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.1); runtime identifier `1.6.1-policy-contract-errors-rc`. The 1.6.2 changes above are unmerged.
 
 **Policy-first privacy boundary:** Question text, paraphrases and text-derived hashes remain with the caller. New casts use unrelated `question_id` matching `q_[0-9a-f]{16,32}`; IDs correlate receipts only, not idempotency or authentication. Legacy unadvertised entry points remain separate.
 
@@ -46,7 +69,7 @@ The isolated 1.6.1 candidate reports `1.6.1-policy-contract-errors-rc`, but is n
 5. **Failure observability:** New Policy-first preflight and invalid interpretation-owner parameters return `{status:"invalid_input",reason_code,field,expected,cast_executed:false,item_index?}` rather than opaque transport-level exceptions; malformed inputs are not echoed. Existing single-cast invalid statuses and no-RNG gate remain. Partial/randomized-batch failures preserve their separate receipt semantics; never automatically recast.
 6. **Compact output:** `policy_divination(...,include_policy_excerpts=false)` preserves raw casts and SHA provenance without repeatedly returning the full manual. To interpret, fetch full selected method owner and `CHATGPT_OUTPUT.md` as needed; deterministic derive calls do not recast.
 
-The 1.6.1 candidate changes API-contract discovery, input error visibility and tests only. It does not modify canonical policy owners, random draw engines or privacy/receipt storage semantics.
+The published 1.6.1 release changed API-contract discovery, input error visibility and tests only. It does not modify canonical policy owners, random draw engines or privacy/receipt storage semantics.
 
 ## Git Sync MCP stable runtime record (2026-11-04)
 

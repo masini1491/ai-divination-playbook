@@ -14,16 +14,13 @@ from starlette.responses import JSONResponse
 MAX_BODY = 16384
 WINDOW_SECONDS = 60
 MAX_REQUESTS = 120
-_TOOL_NAMES = {
-    'runtime_status', 'draw_tarot', 'cast_meihua', 'cast_liuyao',
-    'derive_meihua', 'derive_liuyao', 'auto_divination', 'get_interpretation_policy', 'batch_divination', 'plan_batch_chunks',
-    'get_routing_policy', 'policy_divination', 'policy_plan_batch_chunks', 'policy_batch_divination',
-}
-
-
-_ADVERTISED_TOOLS = {'runtime_status', 'get_routing_policy', 'policy_divination',
-                     'policy_plan_batch_chunks', 'policy_batch_divination',
-                     'derive_meihua', 'derive_liuyao', 'get_interpretation_policy'}
+# Fail closed if a non-Policy-first or non-deterministic tool is registered.
+# All registered tools are advertised; no hidden callable legacy tools.
+_TOOL_NAMES = frozenset({
+    'runtime_status', 'get_routing_policy', 'policy_divination',
+    'policy_plan_batch_chunks', 'policy_batch_divination',
+    'derive_meihua', 'derive_liuyao', 'get_interpretation_policy',
+})
 
 def decorate_tools_list(body: bytes) -> bytes:
     """Only annotate the confirmed tools/list success response, not errors."""
@@ -50,9 +47,7 @@ def decorate_tools_list(body: bytes) -> bytes:
         if not isinstance(meta, dict):
             raise ValueError('tool metadata invalid')
         meta['securitySchemes'] = [{'type': 'noauth'}]
-    # New ChatGPT scans expose policy-first only for new random readings;
-    # legacy auto/batch tools remain callable but are not advertised.
-    result['tools'] = [t for t in tools if t['name'] in _ADVERTISED_TOOLS]
+    # Exact inventory check above makes a hiding filter unnecessary.
     return json.dumps(payload, ensure_ascii=False, separators=(',', ':')).encode()
 
 
