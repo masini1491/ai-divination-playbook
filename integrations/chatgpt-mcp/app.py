@@ -15,6 +15,7 @@ from bridge import DivinationBridge, SOURCE_COMMIT
 from policy_adapter import policy_identity, get_policy_owner, _bundle
 from policy_first_routing import (routing_identity, route_from_policy, DECISION_KEYS,
                                   ROUTE_BASIS, QUESTION_ID_PATTERN)
+from response_format import method_policy_output
 from batch_cast import execute_batch, MAX_BATCH, RECEIPT_FORMAT
 from auto_routing import FUNCTION_METHOD, TOOLS
 from policy_errors import PolicyInputError
