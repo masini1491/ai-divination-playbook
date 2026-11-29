@@ -1,0 +1,64 @@
+name: Publish Git Sync MCP 1.6.1 Stable (one-shot)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mcp-v161-publish-once.yml'
+permissions:
+  contents: write
+  checks: read
+concurrency:
+  group: git-sync-mcp-v161-one-shot-publication
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'masini1491/ai-divination-playbook' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Verify pinned Production, checks and tag vacancy; publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TARGET: '24b288b5cc2b2935989becb9388b3ce09f85dd9f'
+          SOURCE: 'cfa36d16b088120b861da77e4f8f9b084d73a839'
+          TAG: 'git-sync-mcp-v1.6.1'
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'masini1491/ai-divination-playbook'
+          relation="$(gh api "repos/$GITHUB_REPOSITORY/compare/$TARGET...$GITHUB_SHA" --jq .status)"
+          test "$relation" = 'ahead' -o "$relation" = 'identical'
+          checks="$(gh api "repos/$GITHUB_REPOSITORY/commits/$TARGET/check-runs?per_page=100")"
+          for context in validate casting-runtime; do
+            jq -e --arg context "$context"               '[.check_runs[] | select(.name==$context and .status=="completed" and .conclusion=="success")] | length > 0'               >/dev/null <<< "$checks"
+          done
+          live="$(curl --fail --silent --show-error --location --max-time 25 https://ai-divination-mcp-git-sync.vercel.app/health)"
+          jq -e --arg source "$SOURCE" '.status=="ok" and .source_commit==$source' >/dev/null <<< "$live"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Stable tag already exists. Refuse overwrite."; exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" >/dev/null 2>&1; then
+            echo "::error::Stable release already exists. Refuse overwrite."; exit 1
+          fi
+          cat > "$RUNNER_TEMP/mcp-v161-notes.md" <<'NOTES'
+          ## Git Sync MCP 1.6.1 — Stable
+
+          **Scope:** AI Divination Private – Git Sync MCP only; not a whole ai-divination-playbook v0.x release.
+
+          - Exact Stable tag target / verified Vercel Production deployment SHA: `24b288b5cc2b2935989becb9388b3ce09f85dd9f` (generated metadata sync PR #442).
+          - Exact canonical MCP runtime and policy source SHA: `cfa36d16b088120b861da77e4f8f9b084d73a839` (implementation PR #441); generated policy_pack/source_integrity/source_manifest were synchronized by PR #442.
+          - Existing live runtime name: `1.6.1-policy-contract-errors-rc` (Stable means the pinned GitHub Tag/Release status, not a second code deployment). Routing `policy-first-v1`, storage `none`.
+          - `get_routing_policy` returns verified full canonical `METHOD_ROUTING.md` plus machine-readable `client_contract`: canonical `judgment_function` → method mapping, 7-field route decision schema, batch item schema and batch/chunk limits. The manual and its SHA are unchanged.
+          - Allowed main routing strings: `psychology_comparison` → `tarot`, `process_evolution` → `meihua`, `outcome_completion` → `liuyao`. `unclear` requires clarification; `comparison` alone is not a supported enum.
+          - `get_interpretation_policy` documents exact lowercase method, `.md` owner, and `max_chars` 1–16000; bad inputs return `invalid_input` with `reason_code`, `field`, `expected` and `cast_executed=false`.
+          - Policy-first batch preflight, invalid batch identity and request digest now produce actionable structured no-cast errors (optional `item_index`) without echoing question content.
+          - Incident regression covers all seven reported invalid-parameter calls and a positive four-independent-question Tarot batch with counts 6/3/3/2; this is 4 items, not 14. The isolated PR #441 candidate passed `validate` and `casting-runtime`; final target Actions run 46196066437 passed `validate` and `casting-runtime`.
+          - Live production on 2026-11-29: `runtime_status.verified=true`; correct source SHA, complete pinned routing policy and machine contract; six incident-shaped invalid owner and batch calls returned field-specific structured no-cast errors, and corrected four-item batch planning returned `planned_no_cast` (no random draw). No new user reading/cast was created for this release.
+
+          **Privacy and safety boundaries:** Privacy-by-API applies to advertised Policy-first opaque question-ID endpoints; legacy unadvertised tools may still accept summary text. Server-side enum/schema validation cannot prove ChatGPT chose semantically correct methods or non-content-derived opaque IDs. No change to stochastic algorithms, deterministic engines, source owner allowlist or SHA-pinned receipt semantics. `storage=none` means no exactly-once guarantee, lost-response retrieval or safe automatic recasting. Never infer election or other factual outcomes from symbolic draws.
+
+          **Unchanged:** Git Sync MCP 1.6.0 and all earlier stable tags/releases, plus the independent whole Playbook v0.x release series.
+          NOTES
+          gh api --method POST "repos/$GITHUB_REPOSITORY/releases"             -f "tag_name=$TAG" -f "target_commitish=$TARGET"             -f 'name=Git Sync MCP 1.6.1 — Stable'             -f "body=$(cat "$RUNNER_TEMP/mcp-v161-notes.md")"             -F draft=false -F prerelease=false -f make_latest=false             > "$RUNNER_TEMP/mcp-v161-release.json"
+          jq -e --arg tag "$TAG" --arg target "$TARGET"             '.tag_name==$tag and .target_commitish==$target and .draft==false and .prerelease==false'             >/dev/null < "$RUNNER_TEMP/mcp-v161-release.json"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" --jq .object.sha)" = "$TARGET"
+          echo "::notice::Published $TAG targeting $TARGET and verified the exact tag ref."
