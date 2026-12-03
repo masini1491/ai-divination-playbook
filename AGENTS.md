@@ -8,7 +8,7 @@ Shared reporting contract: declared Playbook baseline → `REPORTING.md`
 Applicability: substantive user-facing engineering / repository-maintenance replies only; activation-independent and does not replace `CHATGPT_OUTPUT.md` for divination question delivery or interpretation output.
 ## 儲存庫用途與權威
 
-本儲存庫是可重用、公開的 AI 占卜方法與治理 Playbook，涵蓋 method routing、Input Contract／Question Design、Tarot／Meihua／Liuyao／Astrology、Runtime Draw / Cast、deterministic fact providers、Reading lifecycle／record、cross-validation 與 ChatGPT output governance。
+本儲存庫是公開、可重用的 AI 占卜方法與治理 Playbook；範圍見下方 canonical owners。
 
 本儲存庫**不是**私人占卜日誌，也**不是**個人預測資料庫。
 
@@ -80,7 +80,7 @@ Retrieval capability ≠ connector→runtime handoff ≠ Python execution ≠ re
 
 ## AI bootstrap / bounded-read discipline
 
-明確指定 **AI Divination Private – Git Sync** 時，先進 `CHAT_INIT.md` 的 `Explicit Git Sync MCP｜專用入口`，不套用 ordinary local-runtime load-pack profile；一般占問不啟用此例外。
+明確指定 Git Sync → `CHAT_INIT.md`：`Explicit Git Sync MCP｜專用入口`；不套用 ordinary local-runtime load-pack profile。
 
 Fresh session：
 
