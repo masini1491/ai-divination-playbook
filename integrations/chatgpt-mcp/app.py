@@ -24,16 +24,42 @@ from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE
 
 BASE = Path(__file__).resolve().parent
 ENGINE = DivinationBridge(BASE / "canonical-repo")
-MCP_RUNTIME_VERSION = "1.6.3-contract-alignment-rc"
+MCP_RUNTIME_VERSION = "1.6.3-surface-admission-rc"
 INTERPRETATION_POLICY_VERSION = "canonical-owner-parity-v1"
+
+EXECUTION_SURFACE_NOTICE = (
+    "Use Git Sync MCP only when the user explicitly requests Git Sync MCP "
+    "for the current reading, or explicitly authorizes the specific MCP maintenance/test. "
+    "A repository URL, ordinary reading, tool availability, or local runtime failure "
+    "is not admission. Otherwise do not call or probe this MCP; follow repository-native "
+    "routing via GitHub Connect and the canonical local runtime. Do not silently switch "
+    "execution surfaces. The client must check user intent; the server cannot verify it."
+)
+
+
+def execution_surface_admission() -> dict:
+    return {
+        "version": "explicit-git-sync-v1",
+        "authority": "client_user_intent",
+        "reading_requires_explicit_git_sync": True,
+        "maintenance_or_test_requires_explicit_authorization": True,
+        "repository_reference_is_admission": False,
+        "tool_availability_is_admission": False,
+        "ordinary_route": "repository_native",
+        "ordinary_mcp_probe_allowed": False,
+        "silent_fallback_allowed": False,
+        "server_verifies_user_intent": False,
+        "instruction": EXECUTION_SURFACE_NOTICE,
+    }
 
 mcp = MCPServer(
     "AI Divination Facts",
     version=MCP_RUNTIME_VERSION,
     instructions=(
+        EXECUTION_SURFACE_NOTICE + " "
         "Fact tools only: Tarot, Meihua and Liuyao. Preserve original raw cast "
         "and provenance. Results are symbolic, not certain predictions. "
-        "For NEW readings first call get_routing_policy, read the complete SHA-pinned METHOD_ROUTING.md and decide the primary judgment function. "
+        "For admitted NEW readings first call get_routing_policy, read the complete SHA-pinned METHOD_ROUTING.md and decide the primary judgment function. "
         "Then use policy_divination or policy_plan_batch_chunks / policy_batch_divination with the exact source_commit and policy_sha256; "
         "the server checks structural consistency and will not keyword-reclassify policy-first requests. "
         "Legacy auto_divination, legacy batches and direct raw stochastic MCP tools are retired; use Policy-first only. "
@@ -69,7 +95,11 @@ def _bridge():
 
 @mcp.tool()
 def runtime_status() -> dict:
-    """Verified canonical engine source and supported divination methods."""
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP diagnostic.
+
+    Never probe this MCP for ordinary repository-native readings. Reports verified
+    canonical engine source and supported methods; not a grant of admission.
+    """
     _bridge()
     return {"runtime_source_commit": SOURCE_COMMIT, "verified": True,
             "mcp_runtime_version": MCP_RUNTIME_VERSION,
@@ -90,6 +120,7 @@ def runtime_status() -> dict:
             },
             "methods": list(TOOLS), "routing": "policy-first-v1",
             "routing_authority": "client_canonical_policy_read",
+            "execution_surface_admission": execution_surface_admission(),
             "routing_policy_tool": "get_routing_policy",
             "advertised_auto_tool": "policy_divination",
             "policy_first_only": True,
@@ -101,9 +132,12 @@ def runtime_status() -> dict:
 
 @mcp.tool()
 def get_routing_policy() -> dict:
-    """FIRST STEP for new readings: read the complete verified METHOD_ROUTING.md.
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP diagnostic.
 
-    Read before choosing the judgment function, method or question contract.
+    A repository URL, ordinary divination request, tool availability or local runtime failure
+    does not select this MCP. Otherwise do not call or probe it; follow repository-native
+    routing via GitHub Connect. For admitted new readings, read the complete verified
+    METHOD_ROUTING.md before choosing the judgment function, method or question contract.
     The returned source_commit and policy_sha256 MUST be copied unchanged into the
     subsequent route_decision. This is a provenance handshake, NOT proof that
     the model interpreted every semantic rule correctly. When the question is
@@ -129,6 +163,7 @@ def get_routing_policy() -> dict:
     return {**identity, "text": content, "complete": True,
             "total_chars": len(content),
             "client_contract": {
+                "execution_surface_admission": execution_surface_admission(),
                 "judgment_function_method_map": dict(FUNCTION_METHOD),
                 "route_decision_schema": route_schema,
                 "policy_batch_item_schema": {
@@ -146,7 +181,9 @@ def get_routing_policy() -> dict:
                                  "min_chunk_size": 1, "max_chunk_size": MAX_CHUNK_SIZE,
                                  "default_chunk_size": DEFAULT_CHUNK_SIZE},
             },
-            "next_step": "Apply the full METHOD_ROUTING.md semantic rules first; "
+            "next_step": "Confirm client-side execution-surface admission first. "
+                         "If not admitted, stop MCP use and follow repository-native routing. "
+                         "For admitted new readings apply the full METHOD_ROUTING.md semantic rules first; "
                          "copy accepted client_contract enum strings and pinned "
                          "identities unchanged before single/batch calls."}
 
@@ -155,9 +192,11 @@ def get_routing_policy() -> dict:
 def policy_divination(question_id: str, route_decision: dict,
                       tarot_count: int = 3,
                       include_policy_excerpts: bool = False) -> dict:
-    """Policy-first SINGLE cast; no server keyword method classification.
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP casting test.
 
-    Call get_routing_policy first, apply full semantic rules and copy the
+    Never use this tool as an ordinary local-runtime fallback. Client-side admission
+    is required and is not independently verified by the server. Policy-first SINGLE
+    cast; no server keyword method classification. Call get_routing_policy first, apply full semantic rules and copy the
     returned client_contract.route_decision_schema. Valid judgment_function:
     psychology_comparison (tarot), process_evolution (meihua),
     outcome_completion (liuyao); unclear requests clarification. Selection
@@ -181,9 +220,10 @@ def policy_divination(question_id: str, route_decision: dict,
 @mcp.tool()
 def policy_plan_batch_chunks(items: list[dict],
                              chunk_size: int = DEFAULT_CHUNK_SIZE) -> dict:
-    """No-draw Policy-first preflight for 1..12 items (chunk_size 1..4).
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP test.
 
-    Read get_routing_policy.client_contract.policy_batch_item_schema first.
+    Never probe this MCP for ordinary readings. No-draw Policy-first preflight for
+    1..12 items (chunk_size 1..4). Read get_routing_policy.client_contract.policy_batch_item_schema first.
     Each item is EXACTLY {question_id: q_ + 16..32 lowercase hex digits,
     route_decision: seven fields, tarot_count?: integer 1..24}.
     Route judgment_function MUST be psychology_comparison, process_evolution,
@@ -199,9 +239,10 @@ def policy_plan_batch_chunks(items: list[dict],
 @mcp.tool()
 def policy_batch_divination(items: list[dict],
                             expected_request_sha256: str | None = None) -> dict:
-    """Execute 1..12 Policy-first casts with SHA-bound anonymous receipts.
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP casting test.
 
-    Items follow get_routing_policy.client_contract.policy_batch_item_schema:
+    Never use this tool as an ordinary local-runtime fallback. Execute 1..12
+    Policy-first casts with SHA-bound anonymous receipts. Items follow get_routing_policy.client_contract.policy_batch_item_schema:
     {question_id, route_decision, tarot_count?}. The only ordinary judgment
     function values are psychology_comparison, process_evolution, and
     outcome_completion (not 'comparison'). Any invalid preflight, including
@@ -215,9 +256,10 @@ def policy_batch_divination(items: list[dict],
 @mcp.tool()
 def get_interpretation_policy(method: str, owner: str, offset: int = 0,
                               max_chars: int = 12000) -> dict:
-    """Read verified interpretation policy without drawing.
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP diagnostic.
 
-    method MUST be lowercase 'tarot', 'meihua', or 'liuyao' (never 'Tarot').
+    Never substitute this MCP for repository-native policy retrieval. Read verified
+    interpretation policy without drawing; preserve existing facts. method MUST be lowercase 'tarot', 'meihua', or 'liuyao' (never 'Tarot').
     owner MUST include '.md' and be one of:
     METHOD_ROUTING.md, INPUT_CONTRACT.md, QUESTION_DESIGN.md, TAROT.md,
     MEIHUA.md, LIUYAO.md, READING_LIFECYCLE.md, READING_RECORD.md,
@@ -239,14 +281,22 @@ def get_interpretation_policy(method: str, owner: str, offset: int = 0,
 def derive_meihua(a: str, b: str, upper_trigram: str | None = None,
                   lower_trigram: str | None = None, hexagram: str | None = None,
                   moving_line: int | None = None) -> dict:
-    """Derive facts from a fixed supplied Meihua A/B cast; never recast."""
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP test.
+
+    Derive facts from a fixed supplied Meihua A/B cast; never recast or replace
+    ordinary repository-native deterministic execution with this MCP.
+    """
     return _bridge().derive_meihua(a, b, upper_trigram=upper_trigram,
              lower_trigram=lower_trigram, hexagram=hexagram, moving_line=moving_line)
 
 
 @mcp.tool()
 def derive_liuyao(raw_lines: list[int], cast_timestamp: str) -> dict:
-    """Derive chart from six fixed bottom-to-top 6/7/8/9 lines and original timestamp."""
+    """Only when the user explicitly requests Git Sync MCP for this reading or authorizes this MCP test.
+
+    Derive chart from six fixed bottom-to-top 6/7/8/9 lines and original timestamp;
+    never recast or replace ordinary repository-native execution with this MCP.
+    """
     return _bridge().derive_liuyao(raw_lines, cast_timestamp)
 
 
