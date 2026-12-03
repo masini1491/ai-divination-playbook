@@ -51,14 +51,16 @@ Question Contract fixed
 → stochastic method selected + fresh fact required: same-turn runtime.draw; DO NOT defer to a future runtime
 → ordinary ChatGPT: Vercel / Web UI / HTTP `/api/cast` = NON-ROUTING; DO NOT probe/call/wait/redirect
 → connector read-only / cannot execute source ≠ host Python unavailable
-→ verified local Runtime / capsule probe
-→ PASS: execute canonical entrypoint → Draw / Cast Fact
+→ actual Python tool: local Runtime / capsule probe
+→ PASS: execute canonical entrypoint → Draw / Cast Fact (actual tool envelope only)
 → MISS / import fail / canonical source readable but not directly executable
    → PLAYBOOK_INDEX.json → runtime.draw.materialization_contract
    → Cold-start Recovery Gate → Acquisition if needed
 ```
 
-Vercel／Web UI／HTTP deployment state不影響 Runtime/Python capability判定；GitHub Connect limits或missing workflow dispatch也不是 Python-unavailable evidence。**MISS ≠ unavailable**：必須先 resolve `runtime.draw.materialization_contract` 並 exhaust applicable admitted recovery。
+Vercel／HTTP deployment state不影響 Runtime/Python capability判定；GitHub Connect limits或missing workflow dispatch也不是 Python-unavailable evidence。**MISS ≠ unavailable**：resolve `runtime.draw.materialization_contract`，exhaust admitted recovery。
+
+Retrieval ≠ materialization ≠ execution. Capsule: actual Python verify + retain before next fetch. Before interpretation, no actual tool-returned execution envelope → STOP; no new fact or PASS.
 
 ## Cold-start Recovery Gate｜Free ChatGPT 首次不可過早判 unavailable
 
@@ -73,7 +75,9 @@ Vercel／Web UI／HTTP deployment state不影響 Runtime/Python capability判定
 
 ## Stochastic Fact Completeness Gate｜不可跳過
 
-任何 **AI／Runtime 新產生** 的 Tarot／Meihua／Liuyao stochastic result，只有在同一 canonical execution envelope 同時具備 stochastic result、`generated_at_utc`、`generated_at_taipei`、`timezone = Asia/Taipei` 與 runtime/source provenance 時，才成立為 Raw Draw / Cast Fact。
+任何 **AI／Runtime 新產生** 的 Tarot／Meihua／Liuyao stochastic result，只有在同一 canonical execution envelope 同時具備 stochastic result、`generated_at_utc`、`generated_at_taipei`、`timezone = Asia/Taipei` 與 runtime/source provenance 時，才成立為 Raw Draw / Cast Fact。此 envelope 必須來自本題實際合法執行工具回傳，不得由助理文字、預期 schema、manifest／blob metadata、source retrieval 或測試 PASS 補造。
+
+Evidence boundary：retrieval PASS 只證明取得來源；materialization PASS 只證明完成適用 bytes／hash／import／invariants 驗證；execution PASS 必須有 canonical entrypoint 的實際 tool-returned execution envelope。Ordinary reading 先以實際 Python 工具做 cache／capability probe，依既有 recovery 走到執行或精確 blocker；未嘗試不能宣稱 Python unavailable。缺 execution envelope 時不得輸出新牌卦、衍生事實、timestamp 或成功狀態；已取得的合法既有 facts 仍按原 provenance 處理。
 
 缺任一項 → `STOCHASTIC EXECUTION FACT INVALID` → **立即停止 interpretation / deterministic downstream / record / Vault write**。不得拿聊天室時間、commit time、事後 `now()` 或估計值補成原 execution timestamp；需要正式 reading 時只能重新執行 canonical stochastic entrypoint，形成新的 execution identity。
 
@@ -280,7 +284,7 @@ GitHub Connect fetch same exact commit runtime/casting/capsule-v3/MANIFEST.json
 
 v3 rules：
 
-- **one fetch = one chunk**；不得先把全部 chunk payload載入 model-visible context再轉送；
+- **one fetch = one chunk**；不得先把全部 chunk payload載入 model-visible context再轉送；只有當前 chunk 的實際 Python tool response 證明 encoded length/SHA-256 PASS 且 exact payload 已留存 accumulator，才可 fetch 下一塊。Git blob metadata PASS 不能取代此 response；缺 response 停在當前 handoff，不得宣稱 9/9 materialization PASS；
 - manifest只帶 chunk path／length／SHA，不內嵌 opaque payload；
 - manifest 每個 chunk 另外帶 `git_blob_sha1` 與 `raw_file_size`；其中 Git blob SHA-1 是 **Git object identity**，不是 security digest。GitHub Connect 若回傳 blob SHA，必須在 payload handoff 前與 manifest exact match；current surface若同時可靠暴露 raw byte size，也應比對 `raw_file_size`；
 - source Git blob identity PASS、但 Python 端 `encoded_length`／`encoded_sha256` FAIL → 這是 `MODEL_MEDIATED_HANDOFF_INTEGRITY_FAILURE`，不得回報 canonical Repo artifact corruption；

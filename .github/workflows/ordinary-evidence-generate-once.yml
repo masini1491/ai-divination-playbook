@@ -1,0 +1,46 @@
+name: Generate ordinary evidence load pack (one-time staging)
+on:
+  push:
+    branches: ['fix/ordinary-runtime-execution-evidence']
+permissions:
+  contents: write
+concurrency:
+  group: ordinary-evidence-load-pack-once
+  cancel-in-progress: false
+jobs:
+  generate:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and validate exact isolated candidate
+        shell: bash
+        env:
+          BASE: 'd6d5130d934a8eb6fd5bc8b0fb0cc75fa37117e2'
+          BRANCH: 'fix/ordinary-runtime-execution-evidence'
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = "refs/heads/$BRANCH"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$BASE"
+          test "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$GITHUB_SHA"
+          python tools/build_chatgpt_load_pack.py
+          python tools/build_chatgpt_load_pack.py --check
+          python tools/chatgpt_load_benchmark.py --check
+          python tools/loader_contract_regression.py
+          git rm '.github/workflows/ordinary-evidence-generate-once.yml'
+          git add CHATGPT_LOAD_PACK.json
+          expected="$(printf '%s\n' BEHAVIORAL_EVAL.md CHATGPT_LOAD_PACK.json CHATGPT_OUTPUT.md RUNTIME_DRAW.md tools/loader_contract_regression.py | sort)"
+          actual="$(git diff --cached "$BASE" --name-only | sort)"
+          test "$actual" = "$expected"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'chore: regenerate canonical load pack and remove one-time transport'
+          test "$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)" = "$GITHUB_SHA"
+          git push origin "HEAD:refs/heads/$BRANCH"

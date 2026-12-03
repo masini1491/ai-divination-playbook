@@ -240,6 +240,8 @@ CONTRACTS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
                 "Free ChatGPT streaming capsule transport v3",
                 "streaming-model-mediated-opaque-handoff-v3",
                 "one fetch = one chunk",
+                "只有當前 chunk 的實際 Python tool response",
+                "Git blob metadata PASS 不能取代此 response",
                 "verify encoded_length + encoded_sha256 on verified_payload",
                 "git_blob_sha1",
                 "MODEL_MEDIATED_HANDOFF_INTEGRITY_FAILURE",
@@ -284,6 +286,7 @@ CONTRACTS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
                 "MODEL_MEDIATED_HANDOFF_INTEGRITY_FAILURE",
                 "per-chunk驗 normalized copy，final reassembly卻用 raw fetched file text",
                 "final decoded SHA未通過仍執行抽牌",
+                "未取得 Python 驗證與 accumulator 留存回傳",
             ),
         ),
     ],
@@ -427,6 +430,10 @@ CONTRACTS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
         ("BEHAVIORAL_EVAL.md", ("TAROT-BEH-034 — Explicit Git Sync is Policy-first, ordinary routing unchanged", "Existing facts read pinned interpretation owners, never recast", "Ordinary query still uses existing local runtime fast path")),
     ],
     "TAROT-BEH-033": [
+        ("RUNTIME_DRAW.md", ("actual Python tool: local Runtime / capsule probe", "Retrieval ≠ materialization ≠ execution", "no actual tool-returned execution envelope → STOP", "實際合法執行工具回傳")),
+        ("CHATGPT_LOAD_PACK.json", ("actual Python tool: local Runtime / capsule probe", "no actual tool-returned execution envelope → STOP", "Capsule: actual Python verify + retain before next fetch", "無實際 execution envelope 不解讀、不報 PASS")),
+        ("CHATGPT_OUTPUT.md", ("無實際 execution envelope 不解讀、不報 PASS", "Engine fact／驗證狀態亦須實際回傳")),
+        ("BEHAVIORAL_EVAL.md", ("Retrieval-only negative control", "No actual tool-returned execution envelope means no interpretation", "No-draw negative control must not produce a reading or success claim")),
         (
             "RUNTIME_DRAW.md",
             (
