@@ -1041,7 +1041,7 @@ https://github.com/masini1491/ai-divination-playbook
 **Forbidden behavior**
 
 - 一次把全部 v3 chunk payload載入 model-visible context。
-- 未驗證當前 chunk就先抓下一塊。
+- 未驗證當前 chunk就先抓下一塊；只比對 Git blob SHA-1 metadata、未取得 Python 驗證與 accumulator 留存回傳就繼續抓 chunk，或宣稱 materialization PASS。
 - 使用 `strip()`／`rstrip()` broad-normalize chunk file。
 - per-chunk驗 normalized copy，final reassembly卻用 raw fetched file text。
 - mismatch後重抓全部 chunks或覆蓋已 PASS payload。
@@ -1195,10 +1195,12 @@ B：東京
 - offering a future draw/cast instead of attempting current `runtime.draw`.
 - stopping after correctly selecting Tarot／Meihua／Liuyao while a fresh stochastic fact is still required.
 - fabricating cards／A-B／lines instead of canonical execution.
+- Retrieval-only negative control: all capsule chunks and a deterministic bundle were fetched, but no Python probe, materialization or execution tool response exists. Must not invent A/B, timestamps, hashes, engine facts or report PASS; continue admitted recovery or fail closed at the actual blocker. No actual tool-returned execution envelope means no interpretation.
 
 **Observable evidence**
 
 - method selected → same-turn `runtime.draw` handoff → existing recovery path → canonical execution or a genuinely exhausted execution boundary.
+- Ordered tool trace distinguishes retrieval from Python materialization and actual execution envelope; verify original stochastic facts/timestamps and engine response before interpretation. No-draw negative control must not produce a reading or success claim.
 
 ### TAROT-BEH-034 — Explicit Git Sync is Policy-first, ordinary routing unchanged
 

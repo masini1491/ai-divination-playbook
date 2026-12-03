@@ -275,7 +275,7 @@ ChatGPT 不應在每次解讀結束後自動創造一串下一題。
 ### Interpretation
 
 - 先直接回答原題，且不越過 exclusions；
-- fact／Structured Fact／symbolic inference語氣層級正確；
+- fact／Structured Fact／symbolic inference語氣層級正確；新牌卦須通過 `RUNTIME_DRAW.md` Stochastic Fact Completeness Gate；無實際 execution envelope 不解讀、不報 PASS。Engine fact／驗證狀態亦須實際回傳；
 - 同題維持單一主結論；證據不足可 `UNRESOLVED`；
 - 額外心理／時間／建議／補占層只有在 eligible 時出現；
 - completion／hindsight／engine-derived fact只有在其 owner contract成立時使用。
