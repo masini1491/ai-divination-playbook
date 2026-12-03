@@ -119,6 +119,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
                               'route_decision': decision,
                               'include_policy_excerpts': False}}))
         self.assertEqual(result['selected_method'], 'meihua')
+        self.assertEqual(result['selected_tool'], 'policy_divination')
         self.assertEqual(result['status'], 'cast_completed')
         self.assertEqual(result['routing_source'], 'client_canonical_policy_read')
         self.assertEqual(spy.calls, [('meihua',)])
@@ -203,7 +204,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
                        and isinstance(obj, dict) and 'interpretation_policy_version' in obj), None)
         self.assertIsNotNone(status)
         self.assertEqual(status['interpretation_policy_version'], 'canonical-owner-parity-v1')
-        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.2-policy-first-only-rc')
+        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.3-contract-alignment-rc')
         self.assertEqual(status['mcp_runtime_version'], service.MCP_RUNTIME_VERSION)
         capabilities = status['interpretation_policy_capabilities']
         self.assertEqual(capabilities['policy_read_tool'], 'get_interpretation_policy')
@@ -211,6 +212,12 @@ class MCPTransportSmokeTests(unittest.TestCase):
         self.assertTrue(capabilities['complete_output_contract_by_default'])
         self.assertTrue(capabilities['existing_cast_preserves_facts_and_method_policy'])
         self.assertEqual(capabilities['enabled_methods'], ['tarot', 'meihua', 'liuyao'])
+        self.assertEqual(status['methods'], capabilities['enabled_methods'])
+        routing = self.extract_policy(self.rpc('tools/call', {'name': 'get_routing_policy', 'arguments': {}}))
+        self.assertEqual(set(status['methods']), set(routing['client_contract']['route_decision_schema']['properties']['selected_method']['enum']))
+        catalog = {t['name']: t for t in self.rpc('tools/list')['tools']}
+        self.assertIn('source_commit and policy_sha256', catalog['get_routing_policy']['description'])
+        self.assertNotIn('source_commit and sha256', catalog['get_routing_policy']['description'])
 
     def extract_policy(self, result):
         """Read canonical owner response from MCP structured/text content."""
@@ -231,6 +238,23 @@ class MCPTransportSmokeTests(unittest.TestCase):
                     if 'owner' in nested and 'text' in nested:
                         return nested
         self.fail('Missing canonical interpretation policy in MCP response')
+
+    def test_current_mcp_documentation_tool_inventory(self):
+        root = Path(__file__).resolve().parents[2]
+        readme = (root / 'README.md').read_text(encoding='utf-8')
+        quickstart = readme.split('## ChatGPT Git Sync MCP｜獨立雲端介面', 1)[1].split('## 快速安裝／第一次使用', 1)[0]
+        technical = (root / 'integrations/chatgpt-mcp/README.md').read_text(encoding='utf-8')
+        current = technical.split('## Current Policy-first client contract', 1)[1].split('## Historical Git Sync MCP 1.4.2', 1)[0]
+        operations = technical.split('## Failure-safe handling of lost batch responses', 1)[1]
+        active = quickstart + current + operations
+        catalog = {t['name'] for t in self.rpc('tools/list')['tools']}
+        for name in catalog - {'runtime_status'}:
+            self.assertIn(name, active)
+        for retired in ('auto_divination', 'plan_batch_chunks', 'batch_divination',
+                        'draw_tarot', 'cast_meihua', 'cast_liuyao'):
+            self.assertNotIn(chr(96) + retired + chr(96), active)
+            self.assertNotIn(chr(96) + retired + '(', active)
+        self.assertIn('git-sync-mcp-v1.6.2', quickstart)
 
     def test_retired_stochastic_tools_are_unregistered_no_random_draw(self):
         """Direct tools/call to any retired name is denied, including stale clients."""

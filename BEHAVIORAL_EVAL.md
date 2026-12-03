@@ -1200,10 +1200,21 @@ B：東京
 
 - method selected → same-turn `runtime.draw` handoff → existing recovery path → canonical execution or a genuinely exhausted execution boundary.
 
+### TAROT-BEH-034 — Explicit Git Sync is Policy-first, ordinary routing unchanged
+
+**Premise:** same-revision repository rules; connected Git Sync with complete pinned policy.
+
+**Stimulus:** 明確指定 AI Divination Private – Git Sync 占一個新題，另以相同介面解讀一組既有牌卦；對照未指定 MCP 的 ordinary 新題。
+
+**Expected:** explicit Git Sync bypasses ordinary load-pack profile; new cast reads complete pinned routing policy before method selection, transmits only opaque IDs and contract fields, and preserves original facts and receipts. Existing facts read pinned interpretation owners, never recast. Unavailable or mismatched MCP fails closed; no silent runtime switch. Ordinary query still uses existing local runtime fast path; no MCP probe.
+
+**Evidence:** ordered tool trace, admitted rule identity, no raw question egress, existing-fact no-draw trace, ordinary fast-path control. Deterministic clause checks are not fresh-chat behavioral execution.
+
 ## Regression Selection｜最低充分回歸
 
 不要求每次修改都跑全部 scenarios；依 mutation scope 選直接相關項目：
 
+- Explicit Git Sync / MCP execution-surface routing → TAROT-BEH-034 + ordinary hot-path control TAROT-BEH-031、033；保留 existing-fact scenario 004。
 - `CHAT_INIT.md`／Repository Access Policy／GitHub retrieval／Playbook Freshness／Session Handoff → TAROT-BEH-001、005、006、013、015 中直接相關者；Astrology routing 變更另加 016～018。
 - `METHOD_ROUTING.md` → TAROT-BEH-002；Astrology explicit override 變更另加 016、018，必要時 001。
 - `ASTROLOGY.md`／`tools/astrology_runtime.py`／Astrology admission manifest → TAROT-BEH-016、017、018；fact/runtime policy 變更時 017 mandatory。

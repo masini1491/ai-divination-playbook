@@ -420,6 +420,12 @@ CONTRACTS: dict[str, list[tuple[str, tuple[str, ...]]]] = {
             ),
         ),
     ],
+    "TAROT-BEH-034": [
+        ("AGENTS.md", ("Explicit Git Sync MCP｜專用入口", "不套用 ordinary local-runtime load-pack profile")),
+        ("CHAT_INIT.md", ("Explicit Git Sync MCP｜專用入口", "先於 ordinary load-pack profile", "不得因 MCP 可用就改變一般占問")),
+        ("RUNTIME_DRAW.md", ("Explicit Git Sync MCP execution surface", "先呼叫 `get_routing_policy`", "policy_sha256", "不傳題目原文、摘要或文字衍生雜湊", "不得呼叫新題抽牌／起卦工具", "不得自動重抽", "默默切換 local runtime")),
+        ("BEHAVIORAL_EVAL.md", ("TAROT-BEH-034 — Explicit Git Sync is Policy-first, ordinary routing unchanged", "Existing facts read pinned interpretation owners, never recast", "Ordinary query still uses existing local runtime fast path")),
+    ],
     "TAROT-BEH-033": [
         (
             "RUNTIME_DRAW.md",

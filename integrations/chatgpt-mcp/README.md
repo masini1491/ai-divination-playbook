@@ -32,35 +32,17 @@ Palmistry, Astrology, Zi Wei or new methods simply because they appear on main.
   is not a functional MCP smoke-test result.
 - Palmistry, Astrology and Zi Wei remain outside the allowlist.
 
-## Git Sync MCP 1.6.2 Policy-first-only retirement candidate (not Stable)
+## Git Sync MCP 1.6.2 Stable (published)
 
-**Published baseline:** [Git Sync MCP 1.6.1 Stable](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.1), canonical MCP source `cfa36d16b088120b861da77e4f8f9b084d73a839`.
+**Published baseline:** [Git Sync MCP 1.6.2 Stable](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.2); verified Production/tag target `44292f1ec5f3afa1696f8b7826299a67ee0b23a9`, canonical runtime source `4bb43124c30e59e5d34d32d30d4993e61c02fbf6`, runtime identifier `1.6.2-policy-first-only-rc`. PRs #445 and #446 were merged; the Stable Release was published and the temporary publisher removed. The RC identifier does not negate the Stable tag.
 
-The 1.6.2 isolated candidate retires all six non-Policy-first MCP entrypoints:
-`auto_divination`, `plan_batch_chunks`, `batch_divination`,
-`draw_tarot`, `cast_meihua`, and `cast_liuyao`.
-They are no longer registered, not merely hidden from `tools/list`.
-Stale `tools/call` invocations fail with no RNG consumption. This is an
-intentional breaking change for clients using former legacy tool names.
+All six legacy MCP stochastic entrypoints (auto_divination, plan_batch_chunks, batch_divination, draw_tarot, cast_meihua, cast_liuyao) are unregistered, not merely hidden. Production direct JSON-RPC calls returned Unknown tool for all six. Historical records below do not describe callable current tools.
 
-The only registered tools are `runtime_status`, `get_routing_policy`,
-`policy_divination`, `policy_plan_batch_chunks`, `policy_batch_divination`,
-`get_interpretation_policy`, `derive_meihua`, and `derive_liuyao`.
-New casts require a client-selected, SHA-pinned Policy-first route decision
-and opaque question ID. Reinterpretation of existing cards/hexagrams uses
-`get_interpretation_policy` and existing facts, without recasting.
-Pure internal legacy routing and batch regression helpers remain independent
-of the accessible MCP API. Canonical randomizer, policy owner files, and
-generated source manifests are unchanged.
+The only registered tools are `runtime_status`, `get_routing_policy`, `policy_divination`, `policy_plan_batch_chunks`, `policy_batch_divination`, `get_interpretation_policy`, `derive_meihua`, and `derive_liuyao`.
 
-This candidate is an unmerged PR until its exact revision passes required CI
-and the user authorizes separate release/promote actions.
+## Current Policy-first client contract
 
-## Git Sync MCP 1.6.1 Stable (published)
-
-Published Stable: [Git Sync MCP 1.6.1](https://github.com/masini1491/ai-divination-playbook/releases/tag/git-sync-mcp-v1.6.1); runtime identifier `1.6.1-policy-contract-errors-rc`. The 1.6.2 changes above are unmerged.
-
-**Policy-first privacy boundary:** Question text, paraphrases and text-derived hashes remain with the caller. New casts use unrelated `question_id` matching `q_[0-9a-f]{16,32}`; IDs correlate receipts only, not idempotency or authentication. Legacy unadvertised entry points remain separate.
+**Policy-first privacy boundary:** Question text, paraphrases and text-derived hashes remain with the caller. New casts use unrelated `question_id` matching `q_[0-9a-f]{16,32}`; IDs correlate receipts only, not idempotency or authentication. No legacy stochastic entrypoint is callable.
 
 1. **Contract discovery:** Call `get_routing_policy()` and read the full verified `METHOD_ROUTING.md`. Its `client_contract` additionally exposes exact seven-key `route_decision_schema`, complete `policy_batch_item_schema`, and batch limits. These schemas are derived from the actual runtime enums rather than an alternate policy source.
 2. **Exact string values:** `psychology_comparison` -> tarot; `process_evolution` -> meihua; `outcome_completion` -> liuyao. `unclear` requests clarification. The English noun `comparison` alone is **not** an accepted judgment_function. `selection_basis` is `policy_routing` or `user_method_override`.
@@ -69,11 +51,11 @@ Published Stable: [Git Sync MCP 1.6.1](https://github.com/masini1491/ai-divinati
 5. **Failure observability:** New Policy-first preflight and invalid interpretation-owner parameters return `{status:"invalid_input",reason_code,field,expected,cast_executed:false,item_index?}` rather than opaque transport-level exceptions; malformed inputs are not echoed. Existing single-cast invalid statuses and no-RNG gate remain. Partial/randomized-batch failures preserve their separate receipt semantics; never automatically recast.
 6. **Compact output:** `policy_divination(...,include_policy_excerpts=false)` preserves raw casts and SHA provenance without repeatedly returning the full manual. To interpret, fetch full selected method owner and `CHATGPT_OUTPUT.md` as needed; deterministic derive calls do not recast.
 
-The published 1.6.1 release changed API-contract discovery, input error visibility and tests only. It does not modify canonical policy owners, random draw engines or privacy/receipt storage semantics.
+The 1.6.3 RC candidate aligns public metadata and explicit Git Sync routing without changing canonical method-selection semantics, random draw engines or receipt storage. It is not a published Stable release; the 1.6.2 Stable baseline remains unchanged. Candidate public method identifiers are tarot, meihua, liuyao; internal randomizer provenance may still use plum. A successful single-cast response identifies the callable policy_divination endpoint in selected_tool rather than an internal legacy helper.
 
-## Git Sync MCP stable runtime record (2026-11-04)
+## Historical Git Sync MCP 1.4.2 stable runtime record (2026-11-04)
 
-**Current stable runtime:** `1.4.2-natural-language-timing` for **AI Divination Private – Git Sync only**. It is a separate MCP product release and does not change the whole Playbook `v0.x` release series.
+**Historical stable runtime:** `1.4.2-natural-language-timing` for **AI Divination Private – Git Sync only**. It is a separate MCP product release and does not change the whole Playbook `v0.x` release series.
 
 | Identity / evidence | Verified 1.4.2 Stable |
 | --- | --- |
@@ -116,9 +98,9 @@ cannot be recovered, and no mechanism can guarantee exactly-once random casting
 across an ambiguous network failure without additional durable state or a
 different randomization protocol. Do not claim otherwise.
 
-Use `plan_batch_chunks(items, chunk_size=3)` when reliability matters. The
-plan validates all questions and fixes method routing **without drawing**. It
-returns ordered small groups with input SHA-256. Call `batch_divination` for
+Use `policy_plan_batch_chunks(items, chunk_size=3)` when reliability matters. The
+plan validates the client-selected route decisions **without drawing**. It
+returns ordered small groups with input SHA-256. Call `policy_batch_divination` for
 one group with `expected_request_sha256` set to its planned
 `request_sha256`. A mismatch is rejected before a random cast.
 Capture the complete receipts, compare the echoed `request_sha256` and
@@ -143,11 +125,11 @@ casts as skipped, not executed, or successfully recovered.
 
 ## Repeated casts / multiple independent questions
 
-- For two to **twelve** independent user-requested readings, call `batch_divination` with stable anonymized labels. Each item independently selects Tarot, Meihua or Liuyao (or server auto-routing), so interleaved order such as Tarot → Liuyao → Meihua → Tarot is supported. For more than 12, use successive batches without reusing old receipts. The server pre-validates all labels and completion rules before any random cast.
+- For two to **twelve** independent user-requested readings, call `policy_batch_divination` with distinct opaque question IDs and client-selected, SHA-pinned route decisions. Each item uses Tarot, Meihua or Liuyao, so interleaved order such as Tarot → Liuyao → Meihua → Tarot is supported. For more than 12, use successive batches without reusing old receipts. The server pre-validates all IDs, route decisions and applicable completion gates before any random cast.
 - Every successful label receives its own **compact original stochastic-choice receipt**, timestamp and SHA-256, with an invocation-unique `batch_id`, per-receipt `receipt_id`, index and source identity. The original random choices are kept; redundant derivable line metadata is intentionally omitted to reduce ChatGPT transport/context pressure. For Liuyao, all six 6/7/8/9 raw lines **and the original three-coin values for each line** are retained, along with the cast timestamp. Meihua keeps original A/B, Tarot keeps all actual cards. These are sufficient to reconstruct deterministic method facts later without random recasting.
 - Policy text is NOT repeated with each item: after storing receipts, read the pinned method owner and `CHATGPT_OUTPUT.md` once per distinct method using `get_interpretation_policy`.
-- Multiple batch calls can be interleaved with single `auto_divination` or deterministic `derive_meihua`/`derive_liuyao` calls. Tests additionally run the *actual bundled hash-verified engines* and the local MCP HTTP transport with a fixed, nonrandom test source, checking that 12 receipts remain independently reconstructible. Preserve the per-batch IDs and the receipt hashes across those calls. An unchanged label in a later batch is NOT the same reading.
-- The interleaving regression sends **ten distinct MCP HTTP tools/call invocations** (four two-item batches, three compact independent auto casts, two deterministic derivations, one owner read). That gives **eleven new casts across all three methods** and rechecks each saved receipt after every later tool invocation; this complements the separate 12-casts-in-one-batch regression. These are fixed-test-source engine calls, not personal divinations.
+- Multiple batch calls can be interleaved with single `policy_divination` or deterministic `derive_meihua`/`derive_liuyao` calls. Tests additionally run the *actual bundled hash-verified engines* and the local MCP HTTP transport with a fixed, nonrandom test source, checking that 12 receipts remain independently reconstructible. Preserve the per-batch IDs and the receipt hashes across those calls. An unchanged label in a later batch is NOT the same reading.
+- The interleaving regression sends **ten distinct MCP HTTP tools/call invocations** (four two-item batches, three compact independent Policy-first casts, two deterministic derivations, one owner read). That gives **eleven new casts across all three methods** and rechecks each saved receipt after every later tool invocation; this complements the separate 12-casts-in-one-batch regression. These are fixed-test-source engine calls, not personal divinations.
 - The service remains `storage=none`: if an original receipt is lost or truncated by the ChatGPT client, **it cannot be restored**. A partial failure returns all prior receipts; never rerun completed labels. Never claim a batch is complete unless all expected labeled receipts are present.
 - This new tool does not make calls transactional across RNG failures: a failed current label may have consumed randomness. Do not automatically retry it without explicit user authorization.
 
@@ -155,19 +137,19 @@ casts as skipped, not executed, or successfully recovered.
 
 After a reviewed squash merge and **explicit authorization** for normal Production deployment, verify the existing connected **AI Divination Private – Git Sync** plugin from a fresh ChatGPT web conversation. Do not update or replace the legacy plugin. Do not mistake a READY Preview for a Production release.
 
-1. Call `runtime_status` on **Git Sync**, not the legacy plugin. Expect `mcp_runtime_version=1.4.2-natural-language-timing`, `interpretation_policy_version=canonical-owner-parity-v1`, `verified=true`, and the pinned canonical `runtime_source_commit`. The old runtime can report the SAME `source_commit` and policy hash but has no interpretation version; these fields distinguish the code release.
+1. Call `runtime_status` on **Git Sync**, not the legacy plugin. Expect the exact approved candidate runtime identifier, `interpretation_policy_version=canonical-owner-parity-v1`, `verified=true`, `policy_first_only=true`, and the pinned canonical `runtime_source_commit`. Compare public methods with the routing schema. Verify the eight-tool catalogue and six retired names at the transport boundary; READY alone does not prove the contract.
 2. Confirm that `get_interpretation_policy` is available in the ChatGPT web tool catalogue. If missing after Production is READY, refresh/reconnect **only this Git Sync plugin** through ChatGPT's plugin settings, then recheck. Do not assume the tool manifest refreshes instantly.
-3. With a fixed existing cast and `existing_cast=true` plus a known `method_override`, confirm a no-draw result includes both the full method owner and full `CHATGPT_OUTPUT.md`, with source identity. Never generate new random cards solely for a smoke test.
+3. With a fixed existing cast, read its pinned full method owner and `CHATGPT_OUTPUT.md` using `get_interpretation_policy`; derive fixed Meihua/Liuyao facts only when required. Do not call a stochastic endpoint for reinterpretation. Separate approved synthetic casting tests from no-draw checks.
 4. For the three methods, read the full canonical owners via `get_interpretation_policy`, verify hashes and excluded methods, and separately carry out the paired model interpretation review. Report factual/policy availability separately from human-language interpretation equivalence.
 
 The service only provides verified method facts and canonical interpretation source material. ChatGPT still synthesizes natural language; consistency depends on following the returned rules and the model's behavior.
 
 ## Interpretation policy parity (Tarot / Meihua / Liuyao)
 
-- `auto_divination` default policy output contains the **complete pinned method owner** (`TAROT.md`, `MEIHUA.md` or `LIUYAO.md`) and **complete `CHATGPT_OUTPUT.md`**. Other shared policy excerpts remain bounded to reduce token cost; partial text is always labeled.
+- `policy_divination` defaults to compact evidence and pinned owner references. With `include_policy_excerpts=true`, it provides the full selected method owner and `CHATGPT_OUTPUT.md`; read any omitted required owners through `get_interpretation_policy` before interpreting. Partial text is not complete coverage.
 - The advertised `get_interpretation_policy(method, owner, offset, max_chars)` retrieves exact original text for shared allowlisted owners or that method's own owner (eleven approved files in total) in bounded contiguous chunks. Cross-method document requests are rejected; for legitimate two-method reconciliation, fetch each method's owner under its correct method and consult the shared `CROSS_VALIDATION.md`. Follow `next_offset` to exhaustion and verify stable `source_commit`, `owner` and `sha256` across chunks before claiming full coverage.
 - Apply `QUESTION_DESIGN.md` and `INPUT_CONTRACT.md` when contract/position/horizon design materially matters; `READING_LIFECYCLE.md` for follow-ups/recasts; `READING_RECORD.md` for user-managed records; `CROSS_VALIDATION.md` for admitted cross-method reconciliation. Do not imply those owners were read solely because the MCP bundled them.
-- Existing fixed Tarot cards / Meihua / Liuyao facts: call `auto_divination(existing_cast=true, method_override=<known method>)` to obtain full pinned method and output rules **without any new draw/cast**. Unknown methods preserve the no-redraw guard but cannot claim that a matching method rule was loaded.
+- Existing fixed Tarot cards / Meihua / Liuyao facts: call `get_interpretation_policy` for the known method and output owners **without any new draw/cast**; only derive from fixed facts when needed. An unsupported or unknown method must not be replaced by another method.
 - `include_policy_excerpts=false` is compact evidence mode, **not** permission to interpret without loading required canonical rules.
 - Policy integrity is checked **before** invoking a new stochastic draw: a missing/tampered owner pack blocks casting instead of creating a partial reading. The loaded policy pack must contain **exactly the approved eleven owners**, match the engine source manifest's repository/commit, and retain valid SHA-256 **and Git blob SHA-1** for each owner.
 - Transport smoke tests verify that complete method/output owners and exact SHA-pinned paginated rules reach the MCP caller, and that invalid owner requests or failed policy integrity do not yield a new cast.
@@ -194,6 +176,6 @@ python tools/build_chatgpt_mcp_release.py --check
 ```
 
 A Vercel deployment becoming READY is only a build result; actual `tools/list`
-and `auto_divination` smoke tests are required before remapping an existing
+and Policy-first transport smoke tests are required before remapping an existing
 user-facing plugin to the new service. The legacy MCP endpoint is not modified
 by this repository change.

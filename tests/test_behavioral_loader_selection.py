@@ -63,6 +63,7 @@ class BehavioralEvalLoaderSelectionTests(unittest.TestCase):
             "TAROT-BEH-028",
             "TAROT-BEH-029",
             "TAROT-BEH-030",
+            "TAROT-BEH-034",
         }
         self.assertTrue(required.issubset(selected))
 

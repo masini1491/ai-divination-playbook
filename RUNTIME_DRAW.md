@@ -34,6 +34,16 @@ runtime/casting/CHATGPT_RUNTIME_CAPSULE.json   # v2 compatibility fallback
 
 不要為形式載入 acquisition／audit／maintenance sections。**Fast path 已足夠時就 STOP。**
 
+## Explicit Git Sync MCP execution surface
+
+此例外只適用於使用者明確指定 AI Divination Private – Git Sync 且 host 已配置合法工具的請求；不是 ordinary ChatGPT 對 project HTTP API 的 fallback。Repository read 仍遵守 GitHub Connect-only。此介面只支援 Tarot／Meihua／Liuyao；不得替換不支援的方法。
+
+- 既有 Draw / Cast Fact：保留原事實、方法與來源；以 `get_interpretation_policy` 讀取適用的完整釘版 owner，必要時僅對固定事實做 deterministic derivation。不得呼叫新題抽牌／起卦工具。
+- 新題：先呼叫 `get_routing_policy`，取得 complete=true 的完整 SHA-pinned METHOD_ROUTING.md；依其規則由 ChatGPT 選擇主要 judgment function／method，固定最小題目契約。原樣保留 source_commit、policy_sha256；依 client_contract 組合 route_decision。需要補充規則或澄清時先完成該步驟。
+- 只傳與題目內容無關的 opaque question_id、route_decision 及契約允許的必要參數，不傳題目原文、摘要或文字衍生雜湊。單題走 `policy_divination`；多筆獨立題走 `policy_plan_batch_chunks` → 每次一個已規劃 digest 的 `policy_batch_divination` chunk → 驗證並保存完整原始 receipts 後才進下一組。
+- 只接受 actual MCP execution 的原始結果與 provenance；依 Stochastic Fact Completeness Gate 核對必要欄位。解讀前取得完整方法 owner 與 CHATGPT_OUTPUT.md；不得將摘要當完整規則。
+- 工具不可用、來源不符、契約拒絕或回應不確定時 fail closed；不得自動重抽、改叫已退役工具、默默切換 local runtime 或 HTTP endpoint。切換執行介面需使用者明確同意。
+
 ## Runtime Hot Path｜stochastic first-view recovery
 
 ```text
