@@ -95,6 +95,44 @@ class MCPTransportSmokeTests(unittest.TestCase):
         self.assertIn('expected_request_sha256',
                       tools['policy_batch_divination']['inputSchema']['properties'])
 
+    def test_explicit_git_sync_admission_discovery_contract(self):
+        catalog = {t['name']: t for t in self.rpc('tools/list')['tools']}
+        for name, tool in catalog.items():
+            with self.subTest(tool=name):
+                self.assertTrue(tool['description'].startswith(
+                    'Only when the user explicitly requests Git Sync MCP'))
+                self.assertIn('authorizes this MCP', tool['description'])
+        self.assertIn('Otherwise do not call or probe it',
+                      catalog['get_routing_policy']['description'])
+        self.assertIn('not admission', service.EXECUTION_SURFACE_NOTICE)
+        self.assertIn('server cannot verify it', service.EXECUTION_SURFACE_NOTICE)
+        routing = self.extract_policy(self.rpc(
+            'tools/call', {'name': 'get_routing_policy', 'arguments': {}}))
+        contract = routing['client_contract']
+        admission = contract['execution_surface_admission']
+        self.assertEqual(admission, service.runtime_status()['execution_surface_admission'])
+        self.assertEqual(admission['version'], 'explicit-git-sync-v1')
+        self.assertEqual(admission['authority'], 'client_user_intent')
+        self.assertTrue(admission['reading_requires_explicit_git_sync'])
+        self.assertTrue(admission['maintenance_or_test_requires_explicit_authorization'])
+        self.assertFalse(admission['repository_reference_is_admission'])
+        self.assertFalse(admission['tool_availability_is_admission'])
+        self.assertFalse(admission['ordinary_mcp_probe_allowed'])
+        self.assertFalse(admission['silent_fallback_allowed'])
+        self.assertFalse(admission['server_verifies_user_intent'])
+        self.assertEqual(admission['ordinary_route'], 'repository_native')
+        self.assertIn('If not admitted, stop MCP use', routing['next_step'])
+        self.assertEqual(set(contract['route_decision_schema']['required']), {
+            'source_commit', 'policy_sha256', 'selected_method', 'judgment_function',
+            'selection_basis', 'has_horizon', 'has_completion_rule'})
+        self.assertFalse(contract['route_decision_schema']['additionalProperties'])
+        self.assertEqual(set(catalog['policy_divination']['inputSchema']['properties']),
+                         {'question_id', 'route_decision', 'tarot_count', 'include_policy_excerpts'})
+        self.assertEqual(set(catalog['policy_plan_batch_chunks']['inputSchema']['properties']),
+                         {'items', 'chunk_size'})
+        self.assertEqual(set(catalog['policy_batch_divination']['inputSchema']['properties']),
+                         {'items', 'expected_request_sha256'})
+
     def test_policy_first_read_then_http_cast_with_explicit_decision(self):
         owner = self.extract_policy(self.rpc(
             'tools/call', {'name': 'get_routing_policy', 'arguments': {}}))
@@ -204,7 +242,7 @@ class MCPTransportSmokeTests(unittest.TestCase):
                        and isinstance(obj, dict) and 'interpretation_policy_version' in obj), None)
         self.assertIsNotNone(status)
         self.assertEqual(status['interpretation_policy_version'], 'canonical-owner-parity-v1')
-        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.3-contract-alignment-rc')
+        self.assertEqual(service.MCP_RUNTIME_VERSION, '1.6.3-surface-admission-rc')
         self.assertEqual(status['mcp_runtime_version'], service.MCP_RUNTIME_VERSION)
         capabilities = status['interpretation_policy_capabilities']
         self.assertEqual(capabilities['policy_read_tool'], 'get_interpretation_policy')
