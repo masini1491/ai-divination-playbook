@@ -6,6 +6,7 @@ import copy
 import hashlib
 import importlib.util
 import json
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -22,28 +23,46 @@ PACK = json.loads(packets.POLICY_PACK.read_text(encoding="utf-8"))
 MANIFEST = json.loads((ROOT/"integrations/chatgpt-mcp/source_manifest.json").read_text(encoding="utf-8"))
 
 
-def candidate_policy_casebook():
-    """Use frozen *synthetic* cases with exactly identical verified current owners.
+def candidate_policy_casebook(pack=PACK, manifest=MANIFEST):
+    """Build a fresh test-only request from frozen facts and exact Git source.
 
-    Only this in-memory evaluation request follows the generated policy source.
-    The historical CASEBOOK file, its source pin and original facts remain intact.
-    Production build_packets() still rejects any actual source disagreement.
+    The historical casebook, source pin, digests and results stay unchanged.
+    A new request is not a historical parity verdict. Verify candidate owners
+    independently of the pack, including when an owner legitimately evolves.
     """
-    source = PACK.get("source_commit")
+    source = pack.get("source_commit")
     if not isinstance(source, str) or len(source) != 40 or any(c not in "0123456789abcdef" for c in source):
         raise ValueError("INVALID_CANDIDATE_SOURCE")
-    if MANIFEST.get("commit") != source:
+    if manifest.get("commit") != source:
         raise ValueError("SOURCE_MANIFEST_MISMATCH")
-    for name, expected_sha in CASEBOOK["policy_owner_digests"].items():
-        owner = PACK.get("owners", {}).get(name, {})
+    try:
+        subprocess.check_call(
+            ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", source, "HEAD"],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except (OSError, subprocess.CalledProcessError) as exc:
+        raise ValueError("CANDIDATE_SOURCE_NOT_VERIFIED_ANCESTOR") from exc
+    digests = {}
+    for name in CASEBOOK["policy_owner_digests"]:
+        try:
+            raw = subprocess.check_output(["git", "-C", str(ROOT), "show", f"{source}:{name}"],
+                                          stderr=subprocess.DEVNULL)
+            blob = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", f"{source}:{name}"],
+                                           text=True, stderr=subprocess.DEVNULL).strip()
+        except (OSError, subprocess.CalledProcessError) as exc:
+            raise ValueError(f"CANDIDATE_OWNER_SOURCE_UNAVAILABLE:{name}") from exc
+        expected_sha = hashlib.sha256(raw).hexdigest()
+        owner = pack.get("owners", {}).get(name, {})
         if not isinstance(owner, dict) or owner.get("sha256") != expected_sha:
             raise ValueError(f"POLICY_OWNER_DIGEST_MISMATCH:{name}")
-        if not isinstance(owner.get("content"), str) or packets.digest(owner["content"]) != expected_sha:
+        if not isinstance(owner.get("content"), str) or owner["content"].encode("utf-8") != raw:
             raise ValueError(f"POLICY_OWNER_CONTENT_MISMATCH:{name}")
+        if owner.get("git_blob_sha1") != blob or owner.get("bytes") != len(raw):
+            raise ValueError(f"POLICY_OWNER_IDENTITY_MISMATCH:{name}")
+        digests[name] = expected_sha
     aligned = copy.deepcopy(CASEBOOK)
     aligned["policy_source_commit"] = source
+    aligned["policy_owner_digests"] = digests
     return aligned
-
 
 CANDIDATE_CASEBOOK = candidate_policy_casebook()
 
@@ -52,7 +71,10 @@ class InterpretationPairedPacketTests(unittest.TestCase):
     def test_historical_source_mismatch_still_rejected(self):
         self.assertEqual(CASEBOOK["policy_source_commit"], "38898aec30668056459bb0551f77ba6e72f805d7")
         self.assertEqual(CANDIDATE_CASEBOOK["cases"], CASEBOOK["cases"])
-        self.assertEqual(CANDIDATE_CASEBOOK["policy_owner_digests"], CASEBOOK["policy_owner_digests"])
+        self.assertEqual(set(CANDIDATE_CASEBOOK["policy_owner_digests"]), set(CASEBOOK["policy_owner_digests"]))
+        historical = json.loads(packets.CASEBOOK.read_text(encoding="utf-8"))
+        self.assertEqual(CASEBOOK["policy_owner_digests"], historical["policy_owner_digests"])
+        self.assertEqual(CASEBOOK["cases"], historical["cases"])
         self.assertEqual(CANDIDATE_CASEBOOK["policy_source_commit"], PACK["source_commit"])
         if PACK["source_commit"] != CASEBOOK["policy_source_commit"]:
             with self.assertRaisesRegex(ValueError, "SOURCE_REVISION_MISMATCH"):
@@ -80,7 +102,7 @@ class InterpretationPairedPacketTests(unittest.TestCase):
                 self.assertEqual(record["repo"]["sha256"], packets.digest(record["repo"]["prompt"]))
                 self.assertEqual(record["mcp"]["sha256"], packets.digest(record["mcp"]["prompt"]))
                 for owner, sha in record["policy_owner_digests"].items():
-                    self.assertEqual(sha, CASEBOOK["policy_owner_digests"][owner])
+                    self.assertEqual(sha, CANDIDATE_CASEBOOK["policy_owner_digests"][owner])
                     self.assertIn(sha, record["repo"]["prompt"])
                     self.assertIn(sha, record["mcp"]["prompt"])
 
@@ -106,6 +128,35 @@ class InterpretationPairedPacketTests(unittest.TestCase):
                 mutation(altered)
                 with self.assertRaises(ValueError):
                     packets.build_packets(CANDIDATE_CASEBOOK, altered)
+
+    def test_candidate_independent_source_verification(self):
+        # Even a self-consistent replacement of content, SHA-256, length and
+        # Git blob SHA cannot replace the exact committed owner.
+        altered = copy.deepcopy(PACK)
+        owner = altered["owners"]["CHATGPT_OUTPUT.md"]
+        owner["content"] += "\nunauthorized synthetic policy change\n"
+        raw = owner["content"].encode("utf-8")
+        owner["sha256"] = hashlib.sha256(raw).hexdigest()
+        owner["bytes"] = len(raw)
+        owner["git_blob_sha1"] = hashlib.sha1(
+            f"blob {len(raw)}\0".encode("ascii") + raw).hexdigest()
+        with self.assertRaisesRegex(ValueError, "POLICY_OWNER_DIGEST_MISMATCH"):
+            candidate_policy_casebook(altered, MANIFEST)
+        altered = copy.deepcopy(PACK)
+        altered["owners"]["CHATGPT_OUTPUT.md"]["git_blob_sha1"] = "0" * 40
+        with self.assertRaisesRegex(ValueError, "POLICY_OWNER_IDENTITY_MISMATCH"):
+            candidate_policy_casebook(altered, MANIFEST)
+        altered = copy.deepcopy(PACK)
+        altered["owners"]["CHATGPT_OUTPUT.md"]["content"] += "\nchanged\n"
+        with self.assertRaisesRegex(ValueError, "POLICY_OWNER_CONTENT_MISMATCH"):
+            candidate_policy_casebook(altered, MANIFEST)
+        altered = copy.deepcopy(PACK)
+        altered["source_commit"] = "0" * 40
+        with self.assertRaisesRegex(ValueError, "SOURCE_MANIFEST_MISMATCH"):
+            candidate_policy_casebook(altered, MANIFEST)
+        manifest = dict(MANIFEST, commit="0" * 40)
+        with self.assertRaisesRegex(ValueError, "CANDIDATE_SOURCE_NOT_VERIFIED_ANCESTOR"):
+            candidate_policy_casebook(altered, manifest)
 
     def test_write_is_explicit_and_non_overwriting(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -70,6 +70,8 @@ jobs:
         run: python tools/build_chatgpt_mcp_release.py
       - name: Verify deterministic release (no untracked methods)
         run: python tools/build_chatgpt_mcp_release.py --check
+      - name: Validate freshly generated policy and frozen-case packet compatibility
+        run: python -m unittest discover -s tests/chatgpt_mcp -v
       - name: Stage generated release in isolated Draft PR, never push main
         env:
           GH_TOKEN: ${{ github.token }}
