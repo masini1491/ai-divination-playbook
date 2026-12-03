@@ -80,6 +80,8 @@ Retrieval capability ≠ connector→runtime handoff ≠ Python execution ≠ re
 
 ## AI bootstrap / bounded-read discipline
 
+明確指定 **AI Divination Private – Git Sync** 時，先進 `CHAT_INIT.md` 的 `Explicit Git Sync MCP｜專用入口`，不套用 ordinary local-runtime load-pack profile；一般占問不啟用此例外。
+
 Fresh session：
 
 ```text

@@ -46,6 +46,10 @@ Materialization owner決定 direct handoff、exact-commit artifact、bundle等 r
 - maintenance / governance / GitHub / validation → resolve baseline exact；shared `CHAT_INIT.md` minimum owner。
 - **GitHub Connect-only** override。
 
+## Explicit Git Sync MCP｜專用入口
+
+僅當使用者明確指定 AI Divination Private – Git Sync 作為本題執行介面時，先於 ordinary load-pack profile 進入 [RUNTIME_DRAW.md](RUNTIME_DRAW.md) 的 `Explicit Git Sync MCP execution surface`。既有事實優先保留；新題在選法前讀取 MCP 完整釘版路由規則。不得因 MCP 可用就改變一般占問的 local-runtime hot path。
+
 ## Default Interaction Profile｜只給 Repo 也能直接使用
 
 使用者可以直接以自然語言提問；Agent 自行正規化最低必要 contract，不把 schema 當表單。

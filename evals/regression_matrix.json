@@ -34,7 +34,8 @@
     "TAROT-BEH-030",
     "TAROT-BEH-031",
     "TAROT-BEH-032",
-    "TAROT-BEH-033"
+    "TAROT-BEH-033",
+    "TAROT-BEH-034"
   ],
   "change_classes": {
     "bootstrap-access": [
@@ -44,7 +45,8 @@
       "TAROT-BEH-016",
       "TAROT-BEH-018",
       "TAROT-BEH-022",
-      "TAROT-BEH-023"
+      "TAROT-BEH-023",
+      "TAROT-BEH-034"
     ],
     "method-routing": [
       "TAROT-BEH-002",
@@ -72,7 +74,8 @@
       "TAROT-BEH-030",
       "TAROT-BEH-031",
       "TAROT-BEH-032",
-      "TAROT-BEH-033"
+      "TAROT-BEH-033",
+      "TAROT-BEH-034"
     ],
     "liuyao-presentation": [
       "TAROT-BEH-019",
@@ -117,7 +120,8 @@
       "TAROT-BEH-030",
       "TAROT-BEH-031",
       "TAROT-BEH-032",
-      "TAROT-BEH-033"
+      "TAROT-BEH-033",
+      "TAROT-BEH-034"
     ],
     "cold-start-architecture": [
       "TAROT-BEH-001",
@@ -136,7 +140,8 @@
       "TAROT-BEH-030",
       "TAROT-BEH-031",
       "TAROT-BEH-032",
-      "TAROT-BEH-033"
+      "TAROT-BEH-033",
+      "TAROT-BEH-034"
     ],
     "loader-optimization": [
       "TAROT-BEH-001",
@@ -156,7 +161,8 @@
       "TAROT-BEH-030",
       "TAROT-BEH-031",
       "TAROT-BEH-032",
-      "TAROT-BEH-033"
+      "TAROT-BEH-033",
+      "TAROT-BEH-034"
     ],
     "agent-skills-adapter": [
       "TAROT-BEH-001",

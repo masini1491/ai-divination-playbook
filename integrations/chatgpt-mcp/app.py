@@ -24,7 +24,7 @@ from chunk_plan import plan_chunks, PROTOCOL, DEFAULT_CHUNK_SIZE, MAX_CHUNK_SIZE
 
 BASE = Path(__file__).resolve().parent
 ENGINE = DivinationBridge(BASE / "canonical-repo")
-MCP_RUNTIME_VERSION = "1.6.2-policy-first-only-rc"
+MCP_RUNTIME_VERSION = "1.6.3-contract-alignment-rc"
 INTERPRETATION_POLICY_VERSION = "canonical-owner-parity-v1"
 
 mcp = MCPServer(
@@ -86,9 +86,9 @@ def runtime_status() -> dict:
                 "complete_output_contract_by_default": True,
                 "policy_read_tool": "get_interpretation_policy",
                 "existing_cast_preserves_facts_and_method_policy": True,
-                "enabled_methods": ["tarot", "meihua", "liuyao"],
+                "enabled_methods": list(TOOLS),
             },
-            "methods": ["tarot", "plum", "liuyao"], "routing": "policy-first-v1",
+            "methods": list(TOOLS), "routing": "policy-first-v1",
             "routing_authority": "client_canonical_policy_read",
             "routing_policy_tool": "get_routing_policy",
             "advertised_auto_tool": "policy_divination",
@@ -104,7 +104,7 @@ def get_routing_policy() -> dict:
     """FIRST STEP for new readings: read the complete verified METHOD_ROUTING.md.
 
     Read before choosing the judgment function, method or question contract.
-    The returned source_commit and sha256 MUST be copied unchanged into the
+    The returned source_commit and policy_sha256 MUST be copied unchanged into the
     subsequent route_decision. This is a provenance handshake, NOT proof that
     the model interpreted every semantic rule correctly. When the question is
     ambiguous or mixed, read applicable additional owners with
@@ -175,7 +175,7 @@ def policy_divination(question_id: str, route_decision: dict,
     if plan.get("status") != "ready":
         return plan
     prepared = method_policy_output(plan, include_policy_excerpts)
-    return execute_auto_route(prepared, _bridge)
+    return execute_auto_route({**prepared, "selected_tool": "policy_divination"}, _bridge)
 
 
 @mcp.tool()
