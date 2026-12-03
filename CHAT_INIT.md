@@ -142,7 +142,7 @@ Load-pack 使用規則：
 ## 最低必要路由
 
 - ordinary reading：load pack → selected method owner；runtime cache/acquisition/audit、contract/design、continuation/backtest、storage/audit 分別按需讀 RUNTIME_DRAW、INPUT_CONTRACT / QUESTION_DESIGN、READING_LIFECYCLE、READING_RECORD。
-- explicit production Astrology：bounded CHAT_INIT bootstrap → ASTROLOGY.md → selected Astrology mode owner（ASTROLOGY_NATAL.md / ASTROLOGY_TRANSIT.md）→ Astrology deterministic Fact Gate → only required provider / schema / evidence owner → output；不經 ordinary auto-routing，raw birth data 不授權模型自行手算。
+- 明確指定 production Astrology：bounded CHAT_INIT bootstrap → 先讀 root `ASTROLOGY.md` → selected Astrology mode owner（`ASTROLOGY_NATAL.md` 或 `ASTROLOGY_TRANSIT.md`）→ Astrology deterministic Fact Gate → only required provider / schema / evidence owner → output；不經 ordinary auto-routing，raw birth data 不授權模型自行手算。
 - Explicit research：bounded CHAT_INIT bootstrap → RESEARCH_ROUTING.md → named research owner → minimum relevant evidence。
 
 不為新題固定全文載入 INPUT_CONTRACT / QUESTION_DESIGN，不掃 full repo、references/、CASE_STUDIES/ 或 old readings。
