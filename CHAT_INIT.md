@@ -46,10 +46,6 @@ Materialization owner決定 direct handoff、exact-commit artifact、bundle等 r
 - maintenance / governance / GitHub / validation → resolve baseline exact；shared `CHAT_INIT.md` minimum owner。
 - **GitHub Connect-only** override。
 
-## Explicit Git Sync MCP｜專用入口
-
-明確指定 AI Divination Private – Git Sync → 先於 ordinary load-pack profile 讀 `RUNTIME_DRAW.md` 的 `Explicit Git Sync MCP execution surface`；不得因 MCP 可用就改變一般占問。
-
 ## Default Interaction Profile｜只給 Repo 也能直接使用
 
 使用者可以直接以自然語言提問；Agent 自行正規化最低必要 contract，不把 schema 當表單。
@@ -138,6 +134,10 @@ Load-pack 使用規則：
 5. 同 revision、pack valid 時，不為形式重新抓 pack 已涵蓋的 hot sections；只有 task 超出 fragment coverage 才讀完整 owner。Explicit Astrology production 依 pack profile處理；explicit research 等未列入 pack profiles 的 intent 不為形式載入 pack。
 6. `PLAYBOOK_INDEX.json` 可做 machine owner discovery；已知 owner 時不為形式再讀 index。
 7. Load pack 不改變 GitHub-only retrieval、runtime execution、write、Reading Record storage 或 privacy authority。
+
+## Explicit Git Sync MCP｜專用入口
+
+明確指定 AI Divination Private – Git Sync → 先於 ordinary load-pack profile 讀 `RUNTIME_DRAW.md` 的 `Explicit Git Sync MCP execution surface`；不得因 MCP 可用就改變一般占問。
 
 ## 最低必要路由
 
