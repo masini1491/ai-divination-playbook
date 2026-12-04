@@ -30,15 +30,17 @@ class OrdinarySingleCapsuleTests(unittest.TestCase):
         self.manifest_sha256 = hashlib.sha256(self.manifest.read_bytes()).hexdigest()
 
     def invoke(self, phase="verify", want="PASS", reason=None, capsule=None, blob=None,
-               manifest=None, run="prototype-d1"):
+               manifest=None, run="prototype-d1", receipt=None):
         argv = [sys.executable, "-I", str(PROGRAM), phase,
                 "--trusted-manifest", str(manifest or self.manifest),
                 "--manifest-sha256", self.manifest_sha256, "--commit", TEST_COMMIT,
                 "--capsule-blob", blob or self.capsule_blob, "--run-id", run, "--stage", str(self.stage)]
         if phase == "verify":
             argv += ["--capsule", str(capsule or self.cap)]
+        if receipt is not None:
+            argv += ["--verify-receipt", str(receipt)]
         cp = subprocess.run(argv, capture_output=True, text=True, timeout=10)
-        self.assertEqual(cp.returncode, 0 if want == "PASS" else 2, cp.stderr + cp.stdout)
+        self.assertEqual(cp.returncode, 2 if want == "REJECTED" else 0, cp.stderr + cp.stdout)
         self.assertEqual(cp.stderr, "")
         result = json.loads(cp.stdout)
         self.assertEqual(result["status"], want)
@@ -129,6 +131,71 @@ class OrdinarySingleCapsuleTests(unittest.TestCase):
         data = core.read_bytes()
         core.write_bytes(bytes([data[0] ^ 1]) + data[1:])
         self.invoke("gate", "REJECTED", "STAGED_CORE_HASH_MISMATCH")
+
+    def test_ordinary_admit_requires_verify_receipt(self):
+        self.staged()
+        self.invoke("admit", "REJECTED", "MISSING_VERIFY_RECEIPT")
+
+    def test_ordinary_admit_with_receipt_rechecks_current_staging(self):
+        receipt = self.write_case(json.dumps(self.invoke()).encode("utf-8"))
+        result = self.invoke("admit", "READY_FOR_RUNTIME_PROBE", receipt=receipt)
+        self.assertIs(result["verify_receipt_matched"], True)
+        self.assertNotIn("result", result)
+        (self.stage / "diagnostic-marker.json").unlink()
+        self.invoke("admit", "REJECTED", "MISSING_MARKER", receipt=receipt)
+
+    def test_ordinary_admit_rejects_old_attempt_receipt(self):
+        self.staged()
+        (self.stage / "diagnostic-marker.json").unlink()
+        (self.stage / "core.verified-bytes").unlink()
+        self.stage.rmdir()
+        other = self.write_case(json.dumps(self.invoke(run="earlier")).encode("utf-8"))
+        # Only synthesize the current marker in the test to isolate receipt identity.
+        marker = self.stage / "diagnostic-marker.json"
+        m = json.loads(marker.read_bytes())
+        m["run_id"] = "prototype-d1"
+        marker.write_text(json.dumps(m), encoding="utf-8")
+        self.invoke("admit", "REJECTED", "VERIFY_RECEIPT_MISMATCH", receipt=other)
+
+    def test_ordinary_admit_rejects_truncated_or_inferred_receipts(self):
+        actual = self.invoke()
+        for body, reason in [
+            (b'{"status":"PASS"', "INVALID_JSON"),
+            (b'{"status":"PASS"}', "VERIFY_RECEIPT_MISMATCH"),
+            (json.dumps({**actual, "runtime_executed": True}).encode("utf-8"),
+             "VERIFY_RECEIPT_MISMATCH"),
+        ]:
+            with self.subTest(reason=reason, body_length=len(body)):
+                self.invoke("admit", "REJECTED", reason, receipt=self.write_case(body))
+
+    def test_ordinary_admit_rejects_core_modified_after_receipt(self):
+        receipt = self.write_case(json.dumps(self.invoke()).encode("utf-8"))
+        core = self.stage / "core.verified-bytes"
+        body = core.read_bytes()
+        core.write_bytes(bytes([body[0] ^ 1]) + body[1:])
+        self.invoke("admit", "REJECTED", "STAGED_CORE_HASH_MISMATCH", receipt=receipt)
+
+    def test_ordinary_cold_start_load_pack_and_manifest_route(self):
+        pack = json.loads((ROOT / "CHATGPT_LOAD_PACK.json").read_bytes())
+        fragments = pack["profiles"]["ordinary_unspecified"]["fragments"]
+        self.assertIn("runtime_fast_path", fragments)
+        hot_path = pack["fragments"]["runtime_fast_path"]["content"]
+        self.assertIn("Acquisition (text/Base64 only → B streaming v3)", hot_path)
+        self.assertNotIn("A1 receipt gate if eligible", hot_path)
+        index = json.loads((ROOT / "PLAYBOOK_INDEX.json").read_bytes())
+        route = next(x for x in index["capabilities"] if x["id"] == "runtime.draw")
+        self.assertEqual(route["ordinary_single_capsule_verifier"],
+                         "tools/verify_ordinary_single_capsule.py")
+        self.assertEqual(route["ordinary_single_capsule_activation"], "explicit-diagnostic-only")
+        self.assertEqual(route["preferred_free_chatgpt_transport"],
+                         "runtime/casting/capsule-v3/MANIFEST.json")
+        owner = (ROOT / "RUNTIME_DRAW.md").read_text(encoding="utf-8")
+        self.assertIn("### " + route["ordinary_single_capsule_section"], owner)
+        acquisition = owner.split("## Acquisition｜", 1)[1].split("### A.", 1)[0]
+        self.assertIn("→ connector text/Base64 only or bridge not established: B preferred capsule-v3 streaming transport", acquisition)
+        self.assertNotIn("A1", acquisition)
+        self.assertIn("只在使用者明確授權該診斷時啟動", owner)
+        self.assertIn("Ordinary 預設直接選 **streaming v3**，不先嘗試 A1", owner)
 
 
 if __name__ == "__main__":
