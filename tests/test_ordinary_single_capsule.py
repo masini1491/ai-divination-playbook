@@ -179,14 +179,23 @@ class OrdinarySingleCapsuleTests(unittest.TestCase):
         pack = json.loads((ROOT / "CHATGPT_LOAD_PACK.json").read_bytes())
         fragments = pack["profiles"]["ordinary_unspecified"]["fragments"]
         self.assertIn("runtime_fast_path", fragments)
-        self.assertIn("A1 receipt gate if eligible",
-                      pack["fragments"]["runtime_fast_path"]["content"])
+        hot_path = pack["fragments"]["runtime_fast_path"]["content"]
+        self.assertIn("Acquisition (text/Base64 only → B streaming v3)", hot_path)
+        self.assertNotIn("A1 receipt gate if eligible", hot_path)
         index = json.loads((ROOT / "PLAYBOOK_INDEX.json").read_bytes())
         route = next(x for x in index["capabilities"] if x["id"] == "runtime.draw")
         self.assertEqual(route["ordinary_single_capsule_verifier"],
                          "tools/verify_ordinary_single_capsule.py")
-        self.assertIn("### " + route["ordinary_single_capsule_section"],
-                      (ROOT / "RUNTIME_DRAW.md").read_text(encoding="utf-8"))
+        self.assertEqual(route["ordinary_single_capsule_activation"], "explicit-diagnostic-only")
+        self.assertEqual(route["preferred_free_chatgpt_transport"],
+                         "runtime/casting/capsule-v3/MANIFEST.json")
+        owner = (ROOT / "RUNTIME_DRAW.md").read_text(encoding="utf-8")
+        self.assertIn("### " + route["ordinary_single_capsule_section"], owner)
+        acquisition = owner.split("## Acquisition｜", 1)[1].split("### A.", 1)[0]
+        self.assertIn("→ connector text/Base64 only or bridge not established: B preferred capsule-v3 streaming transport", acquisition)
+        self.assertNotIn("A1", acquisition)
+        self.assertIn("只在使用者明確授權該診斷時啟動", owner)
+        self.assertIn("Ordinary 預設直接選 **streaming v3**，不先嘗試 A1", owner)
 
 
 if __name__ == "__main__":
