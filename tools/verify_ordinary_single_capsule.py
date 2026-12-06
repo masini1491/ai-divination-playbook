@@ -149,9 +149,33 @@ def gate_readback(stage, expected):
     return data
 
 
+def require_verify_receipt(path, marker):
+    """Bind a persisted verify receipt to the independently supplied attempt."""
+    check(path is not None and path.is_file() and not path.is_symlink(),
+          "MISSING_VERIFY_RECEIPT")
+    r = json_object(read_limited(path, MAX_JSON))
+    check(
+        r.get("schema") == RECEIPT and r.get("phase") == "verify"
+        and r.get("status") == "PASS"
+        and all(r.get(k) == marker[k] for k in (
+            "repository", "commit", "run_id", "core_source_path",
+            "trusted_manifest_sha256", "capsule_git_blob_sha1",
+            "core_size", "core_sha256",
+        ))
+        and r.get("measured_size") == marker["core_size"]
+        and r.get("measured_sha256") == marker["core_sha256"]
+        and r.get("marker_readback") is True
+        and r.get("verified_bytes_rehashed") is True
+        and r.get("runtime_imported") is False
+        and r.get("runtime_executed") is False
+        and r.get("reading_fact_created") is False,
+        "VERIFY_RECEIPT_MISMATCH",
+    )
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("phase", choices=["verify", "gate"])
+    ap.add_argument("phase", choices=["verify", "gate", "admit"])
     ap.add_argument("--trusted-manifest", required=True, type=Path)
     ap.add_argument("--manifest-sha256", required=True)
     ap.add_argument("--commit", required=True)
@@ -159,6 +183,7 @@ def main():
     ap.add_argument("--run-id", required=True)
     ap.add_argument("--stage", required=True, type=Path)
     ap.add_argument("--capsule", type=Path)
+    ap.add_argument("--verify-receipt", type=Path, help="Actual verify stdout, required by admit")
     args = ap.parse_args()
     evidence = {"schema": RECEIPT, "phase": args.phase, "run_id": args.run_id,
                 "runtime_imported": False, "runtime_executed": False,
@@ -179,8 +204,12 @@ def main():
             (args.stage / "diagnostic-marker.json").write_text(json.dumps(marker), encoding="utf-8")
             evidence.update(chunks_verified=count, capsule_json_bytes=len(body),
                             encoded_payload_chars=payload_size)
+        if args.phase == "admit":
+            require_verify_receipt(args.verify_receipt, marker)
         checked = gate_readback(args.stage, marker)
-        evidence.update(status="PASS", capsule_git_blob_sha1=args.capsule_blob,
+        if args.phase == "admit":
+            evidence["verify_receipt_matched"] = True
+        evidence.update(status="READY_FOR_RUNTIME_PROBE" if args.phase == "admit" else "PASS", capsule_git_blob_sha1=args.capsule_blob,
                         marker_readback=True, verified_bytes_rehashed=True,
                         measured_sha256=sha256(checked), measured_size=len(checked))
     except Rejected as exc:

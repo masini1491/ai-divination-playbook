@@ -55,7 +55,7 @@ Question Contract fixed
 → PASS: execute canonical entrypoint → Draw / Cast Fact (actual tool envelope only)
 → MISS / import fail / canonical source readable but not directly executable
    → PLAYBOOK_INDEX.json → runtime.draw.materialization_contract
-   → Cold-start Recovery Gate → Acquisition if needed
+   → Cold-start Recovery Gate → Acquisition (text/Base64 only → B streaming v3)
 ```
 
 Vercel／HTTP deployment state不影響 Runtime/Python capability判定；GitHub Connect limits或missing workflow dispatch也不是 Python-unavailable evidence。**MISS ≠ unavailable**：resolve `runtime.draw.materialization_contract`，exhaust admitted recovery。
@@ -68,7 +68,7 @@ Retrieval ≠ materialization ≠ execution. Capsule: actual Python verify + ret
 - ordinary ChatGPT 對 project-owned Vercel deployment／Web UI／HTTP casting surface一律 **non-routing**；不得把 probe／call／wait／redirect 插在 cache/direct MISS、materialization 或 fail-closed boundary之間。
 - GitHub Connect 已能讀 canonical `core.py`，但 connector本身不能 execute connector-visible source，**也 ≠ runtime unavailable，更不等於 host Python unavailable**；這只建立 direct-execution path MISS。
 - **Forbidden Python-unavailability inference：** GitHub Connect read-only、connector不能執行 source、沒有 workflow dispatch／遠端 runner權限、project HTTP unavailable，都不能單獨或合併證明 Python execution不存在。
-- 若 current host實際暴露 Python execution surface，MUST 在同一 turn繼續 `runtime.draw.materialization_contract` → `Acquisition` → preferred capsule-v3；不得先要求使用者提供 raw cast。
+- 若 current host實際暴露 Python execution surface，MUST 在同一 turn繼續 `runtime.draw.materialization_contract` → `Acquisition`；依執行介面的實測資格選 A／B，不得先要求使用者提供 raw cast。
 - 只有 current-host capability inspection／actual execution attempt顯示 Python surface不存在或被阻擋，才可標示 execution-capability boundary；不得用 connector限制代替這份 evidence。
 - 同一 conversation/session 若剛完成過 verified canonical Python execution，該成功是正向 capability evidence；除非有 current tool removal／execution failure等新 evidence，不得無故降級成「Python 不可用」。
 - AI 代抽／代起時，任一上述 MISS → `PLAYBOOK_INDEX.json → runtime.draw.materialization_contract` → 本檔 `Acquisition`；先 exhaust applicable admitted recovery，才可進 manual fallback。
@@ -212,7 +212,7 @@ Python capability
 → PASS ? execute verified core : continue
 → GitHub Connect resolve ai-divination-playbook ref → exact commit
 → preferred: exact full-runtime handoff when product bridge exists
-→ otherwise: preferred streaming capsule-v3 transport
+→ connector text/Base64 only or bridge not established: B preferred capsule-v3 streaming transport
 → if v3 transport is unavailable/blocked: v2 single-file capsule compatibility fallback
 → write verified cache + marker
 → bounded smoke
@@ -243,9 +243,22 @@ GitHub Connect fetch exact runtime/casting/randomizer.py as base64
 
 這條 bridge 只搬運 canonical bytes，不授權 Python 自己連 GitHub，也不授權模型重建 source。Python 端允許的 materialization logic 只應處理 base64 decode、filesystem write、hash／marker 驗證與 canonical module import／execution；不得在 bridge 中重寫 RNG、牌組、A/B、coin、mapping、schema 或 provenance core。
 
+### A1. Ordinary single-capsule receipt gate｜僅明確診斷
+
+**A1 只在使用者明確授權該診斷時啟動，不屬於 Ordinary 預設冷啟動，也不是 B／C 的自動備援。** 需有實際 Python 與同一 exact commit 的來源；手動上傳測試包只算診斷，不算原生 Ordinary 取得或產品驗收。
+
+1. 用 GitHub Connect 讀同一 exact commit 的 `tools/verify_ordinary_single_capsule.py`、`runtime/casting/CHATGPT_RUNTIME_CAPSULE.json`、`runtime/casting/capsule-v3/MANIFEST.json`。交接後用 Python 核對三份原始 Git blob，從獨立 manifest bytes 建立 SHA-256 pin。不得重建驗證器、正規化整檔或用 Python 連網。
+2. 新建隔離 staging 與獨立 Run ID；以驗證器執行 `verify`。只把本次**實際 Python 程序退出碼 0 的 stdout**原樣留存為 receipt。不得將預期 schema、舊 receipt 或助理文字當成回傳。
+3. 用同一驗證器執行 `admit`，沿用 exact commit、manifest pin、capsule blob、Run ID 與 staging，另傳 `--verify-receipt`。它核對 receipt 身分、marker 及 staged core SHA-256。只有本次實際回傳 exit 0 + `READY_FOR_RUNTIME_PROBE` 才可進既有 runtime probe。未見實際回傳就 STOP。
+4. 本診斷取得 READY 後 STOP，不載入或執行 core，不寫入普通 cache。READY 只證明本次驗證器准入，不是起卦或正式 Runtime 執行證據。
+
+GitHub Connect authority 不足仍是 `ACCESS BLOCKED`。一旦明確選用的 A1 診斷開始交接，截斷、hash mismatch、receipt 缺失／錯誤、staging 失效均 STOP，不自動改走 B／C／MCP。缺真實工具回傳不得報 materialization、admission、execution PASS 或生成 Reading Fact。Receipt 不是簽章，也不是 host 強制模型呼叫工具的證明。
+
+候選驗收見 [cold-start receipt product scenario](evals/ORDINARY_COLD_START_RECEIPT_PRODUCT_SCENARIO.md)。
+
 ### B. Free ChatGPT streaming capsule transport v3｜優先
 
-若 GitHub acquisition PASS、Python PASS，但產品沒有完整 connector→Python automatic payload bridge，優先使用 **streaming v3**。這條路徑的目的，是避免模型先承載整個 4–5K opaque payload再逐段轉送；每次只取得一個 chunk file，立即交給 Python驗證，PASS才進下一塊。
+若 GitHub acquisition PASS、Python PASS，但完整 connector→Python byte-preserving bridge 未建立，Ordinary 預設直接選 **streaming v3**，不先嘗試 A1。Connector 只有文字／Base64、網址或 blob SHA 時，不構成整檔直傳；不必先轉送長檔來證明不支援。這條路徑的目的，是避免模型先承載整個 4–5K opaque payload再逐段轉送；每次只取得一個 chunk file，立即交給 Python驗證，PASS才進下一塊。
 
 Canonical v3 transport：
 
