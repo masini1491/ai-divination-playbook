@@ -4,6 +4,10 @@ Shared AI Development Playbook: `masini1491/ai-development-playbook`
 Playbook baseline: `main`
 Project AI mode: ChatGPT-Only
 
+ChatGPT maintenance authority: create/update project governance, canonical method docs, source, tests and tooling within explicitly authorized Task/Stage paths; run authorized validation and commit/push approved changes.
+Authority changes: the human maintainer owns changes to actor/path/action permissions; ordinary governance maintenance does not grant authority expansion.
+Restrictions: retain repository-specific exclusions, validation and approval gates; deletion, release, deployment and external-service mutation require applicable explicit authorization. No secrets access is implied.
+
 Shared reporting contract: declared Playbook baseline → `REPORTING.md`
 Applicability: substantive user-facing engineering / repository-maintenance replies only; activation-independent and does not replace `CHATGPT_OUTPUT.md` for divination question delivery or interpretation output.
 ## 儲存庫用途與權威
