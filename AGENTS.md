@@ -4,13 +4,14 @@ Shared AI Development Playbook: `masini1491/ai-development-playbook`
 Playbook baseline: `main`
 Project AI mode: ChatGPT-Only
 
+ChatGPT: within explicitly authorized Task/Stage paths, maintain governance, canonical docs, source, tests and tooling; validate and commit/push as approved.
+Only the human maintainer changes actor/path/action permissions. No self-expansion or secrets access. Retain project exclusions and validation/approval gates; deletion, release, deployment and external-service changes need explicit approval.
+
 Shared reporting contract: declared Playbook baseline → `REPORTING.md`
 Applicability: substantive user-facing engineering / repository-maintenance replies only; activation-independent and does not replace `CHATGPT_OUTPUT.md` for divination question delivery or interpretation output.
 ## 儲存庫用途與權威
 
-本儲存庫是公開、可重用的 AI 占卜方法與治理 Playbook；範圍見下方 canonical owners。
-
-本儲存庫**不是**私人占卜日誌，也**不是**個人預測資料庫。
+公開、可重用的 AI 占卜方法與治理手冊，不儲存私人占卜日誌或個人預測資料。
 
 權威原則：
 
@@ -19,7 +20,6 @@ Applicability: substantive user-facing engineering / repository-maintenance repl
 - `CHAT_INIT.md` 是 fresh-session bootstrap／repository access／freshness／task routing／handoff owner。
 - `PLAYBOOK_INDEX.json` 是 machine-readable routing-only capability／owner index；不是 policy authority。
 - `CHATGPT_LOAD_PACK.json` 是由 canonical owners 產生的 **derived retrieval cache**；只用來減少 cold-start GitHub reads，不取得 policy authority。若 cache 與 canonical owner 發生任何衝突，以 canonical owner 為準。
-- 詳細 capability → owner mapping 由 `PLAYBOOK_INDEX.json` 維護，`AGENTS.md` 不複製完整 ownership catalogue。
 
 ### 核心 canonical owners
 
@@ -38,8 +38,6 @@ Applicability: substantive user-facing engineering / repository-maintenance repl
 | User-visible output | `CHATGPT_OUTPUT.md` |
 | Behavioral regression | `BEHAVIORAL_EVAL.md` + `evals/regression_matrix.json` |
 | Machine routing | `PLAYBOOK_INDEX.json` |
-
-Repository topology、`tools/`／`data/`／`runtime/`／`third_party/`／`references/`／`schemas/` 共通分層與 deterministic-data provenance boundary → `REPOSITORY_ARCHITECTURE.md`；`AGENTS.md` 只提供 routing pointer，不複製其完整 policy。
 
 ## Runtime / engine boundary
 
