@@ -177,6 +177,21 @@ This file is an active / deferred coordination surface, not a completed-work arc
 - long_term_horizon:
   - `resolved_cells = 168` remains a research horizon, not a near-term KPI or release blocker.
 
+### ZW-P2-110 — Annual Four Transformations source and calculation-profile comparison
+
+- type: RESEARCH / DETERMINISTIC RULE COMPARISON
+- status: DEFERRED
+- priority: P2
+- admission: Cold candidate only; no current execution or implementation obligation
+- why_retained:
+  - the current `ZIWEI.md` admits natal-year Four Transformations and separately bounded temporal layers; neither supplies admission for annual-transit Four Transformations;
+  - compare the rule inputs before deciding whether a separate calculation-only task is warranted.
+- reference_candidates:
+  - [Fortel annual runtime context](https://github.com/airicyu/fortel-ziweidoushu/blob/2620cc895395f9f6994abd4927e739d31015c67d/README.md#L192-L254) and [Renhuai123 annual Four Transformations implementation](https://github.com/Renhuai123/ziwei-doushu/blob/ef53ee1655042043ce9fab3f5a9ce9cf41ebef4d/lib/ziwei/sihua.ts#L70-L85) are named implementation references, not production doctrine or independent proof.
+- trigger: user explicitly selects this bounded reference comparison; it does not block ZW-P1-070.
+- bounded_scope: read-only comparison of one annual-transit case using synthetic inputs. Record each source revision, naming/profile, year-boundary convention, how the annual stem and its four mappings are selected, expected structured fields, and any disagreement. Separate calculation facts from interpretation.
+- boundary: no prototype or code execution, no new interpretation claims, no expansion to other temporal layers, no change to defaults or production admission.
+
 ## Completed routing anchors
 
 These headings remain only because other current repository surfaces point to their fragment identifiers.
