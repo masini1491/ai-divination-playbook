@@ -131,8 +131,11 @@ This file is an active / deferred coordination surface, not a completed-work arc
 - priority: P2
 - admission: Cold candidate only; no current execution or implementation obligation
 - why_retained:
-  - the current `ZIWEI.md` admits natal-year Four Transformations and separately bounded temporal layers; neither supplies admission for annual-transit Four Transformations;
-  - compare the rule inputs before deciding whether a separate calculation-only task is warranted.
+  - [Yearly calculation admission](admissions/ziwei/temporal/calculation/ZIWEI_YEARLY_ADMISSION_V1.json) already emits `yearly_sihua` for an explicit `target_lunar_year`: the target-year stem selects the `sihua.default_v1` mappings. This is calculation context, not a second calculator to build.
+  - Automatic target-date-to-year selection (including alternate year boundaries) and [yearly Four Transformations interpretation](admissions/ziwei/temporal/interpretation/ZIWEI_YEARLY_INTERPRETATION_ADMISSION_V1.json) remain outside admission. Keep follow-up deferred unless separately authorized.
+- read_only_comparison:
+  - Synthetic target date: 2021-02-11 (Taipei), still lunar year 2020 (庚子) per the [calendar shard](data/calendar/ziwei_tw_interval/v1/years/2021.json). For explicit lunar year 2020, the project and Fortel `2620cc8` map 庚化科 to 天府; Renhuai123 `ef53ee1` maps it to 太陰. The other three mappings match for 庚. Using Renhuai123's Gregorian year-number default on this date selects 辛 instead, a year-input difference, not a mapping disagreement.
+  - Static source comparison only; no runtime validation, profile adoption, or implementation.
 - reference_candidates:
   - [Fortel annual runtime context](https://github.com/airicyu/fortel-ziweidoushu/blob/2620cc895395f9f6994abd4927e739d31015c67d/README.md#L192-L254) and [Renhuai123 annual Four Transformations implementation](https://github.com/Renhuai123/ziwei-doushu/blob/ef53ee1655042043ce9fab3f5a9ce9cf41ebef4d/lib/ziwei/sihua.ts#L70-L85) are named implementation references, not production doctrine or independent proof.
 - trigger: user explicitly selects this bounded reference comparison; it does not block ZW-P1-070.
