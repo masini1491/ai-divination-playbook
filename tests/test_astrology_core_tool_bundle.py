@@ -1,5 +1,5 @@
 from __future__ import annotations
-import importlib.util, json, os, subprocess, sys, tempfile
+import hashlib, importlib.util, json, os, subprocess, sys, tempfile
 from pathlib import Path
 import unittest
 
@@ -37,8 +37,30 @@ class AstrologyCoreToolBundleTests(unittest.TestCase):
         self.assertFalse(self.b["execution_contract"]["dependency_install_required_after_materialization"])
         self.assertFalse(self.b["scope"]["place_resolver_included"])
         self.assertFalse(self.b["scope"]["geonamescache_included"])
+        self.assertTrue(self.b["scope"]["country_timezone_index_included"])
         source_paths = {row["path"] for row in self.b["source_files"]}
         self.assertIn("tools/civil_time_normalizer.py", source_paths)
+        self.assertNotIn("tools/astrology_place_resolver.py", source_paths)
+        for path in (
+            "tools/astrology_country_timezone.py",
+            "admissions/astrology/ASTROLOGY_PLACE_RESOLVER_ADMISSION_V1.json",
+            "data/astrology/place/v1/COUNTRY_TIMEZONES.json",
+        ):
+            self.assertIn(path, source_paths)
+
+    def test_index_is_reproducible_and_has_all_admitted_source_records(self):
+        from tools.generate_astrology_country_timezones import OUTPUT, build_index
+        from tools.astrology_country_timezone import _verified_index
+
+        data = OUTPUT.read_bytes()
+        self.assertEqual(data, build_index())
+        admission, index, digest = _verified_index()
+        self.assertEqual(digest, hashlib.sha256(data).hexdigest())
+        self.assertEqual(digest, admission["country_timezone_projection"]["sha256"])
+        self.assertEqual(252, len(index["countries"]))
+        self.assertEqual(["Asia/Taipei"], index["countries"]["TW"]["timezones"])
+        self.assertEqual(28, len(index["countries"]["US"]["timezones"]))
+        self.assertEqual([], index["countries"]["AQ"]["timezones"])
 
     def test_chunk_contract_is_bounded_per_chunk(self):
         a=self.b["archive"]
@@ -93,42 +115,70 @@ import sys
 
 sys.path.insert(0, sys.argv[1])
 assert importlib.util.find_spec("swisseph") is None
+assert importlib.util.find_spec("geonamescache") is None
+assert importlib.util.find_spec("tools.astrology_place_resolver") is None
 from tools import astrology_orchestrator
 assert Path(astrology_orchestrator.__file__).is_relative_to(Path(sys.argv[1]))
 
 location = {
     "coordinates": {"latitude": 25.04, "longitude": 121.56, "timezone_name": "Asia/Taipei"},
 }
-def run(case, birth):
+def run(case, birth, where=location):
     result = astrology_orchestrator.run_request(
         {
             "schema_name": "astrology_reading_request",
             "schema_version": "1.0.0",
             "reading_mode": "natal",
             "subject_ref": case,
-            "birth": {**birth, "location": location},
+            "birth": {**birth, "location": where},
         },
         host_family="chatgpt",
     )
-    assert result["status"] == "admitted"
+    assert result["status"] == "admitted" and result["interpretation_allowed"] is True
     bundle = result["fact_bundles"]["natal"]
     assert bundle["provider"]["provider_id"] == "astronomy-engine-natal-v1"
-    return result["normalized_request"]["birth"], bundle
+    return result["normalized_request"]["birth"], bundle, result["input_resolution"]
 
-known_birth, known = run(
+known_birth, known, known_resolution = run(
     "synthetic-exact", {"local_datetime": "1992-04-15T10:24:00", "birth_time_certainty": "exact"}
 )
+assert known_resolution["resolution_mode"] == "explicit_coordinates"
 assert known_birth["house_system_selection"] == "project_default"
 assert known["configuration"]["house_system"] == "Placidus"
 assert len(known["facts"]["houses"]) == 12
 assert {"Ascendant", "Midheaven"} <= {row["object_id"] for row in known["facts"]["objects"]}
 
-_, unknown = run("synthetic-unknown", {"local_date": "2021-02-12", "birth_time_certainty": "unknown"})
+unknown_input = {"local_date": "2021-02-12", "birth_time_certainty": "unknown"}
+country = {"country": {"name": "Taiwan", "country_code": "TW"}}
+unknown_birth, unknown, resolution = run("synthetic-unknown", unknown_input, country)
+assert unknown_birth["location"] == country
+assert resolution["resolution_mode"] == "offline_country_timezone_resolver"
+assert resolution["resolved"] == {"name": "Taiwan", "country_code": "TW", "timezone_name": "Asia/Taipei"}
+assert resolution["resolver"]["transport"] == "astrology-country-timezone-index-v1"
+assert resolution["resolver"]["profile"] == 500
 assert unknown["configuration"]["house_system"] is None
 assert not unknown["facts"]["houses"] and not unknown["facts"]["aspects"]
 assert unknown["facts"]["objects"]
 assert {"Ascendant", "Midheaven"}.isdisjoint(row["object_id"] for row in unknown["facts"]["objects"])
 assert all("longitude_deg" not in row and "house_number" not in row for row in unknown["facts"]["objects"])
+def reject(where, reason):
+    try:
+        run("synthetic-country-negative", unknown_input, where)
+    except astrology_orchestrator.OrchestrationInputError as exc:
+        assert reason in str(exc), str(exc)
+    else:
+        raise AssertionError("unresolved country was admitted")
+reject({"country": {"country_code": "US"}}, "timezone_count=28")
+reject({"country": {"country_code": "AQ"}}, "timezone_count=0")
+reject({"country": {"name": "Taiwan", "country_code": "US"}}, "not found")
+reject({"country": {"country_code": "ZZ"}}, "not found")
+from tools import astrology_country_timezone
+p = astrology_country_timezone.INDEX_PATH
+data = p.read_bytes()
+p.write_bytes(bytes([data[0] ^ 1]) + data[1:])
+reject(country, "SHA-256 mismatch")
+p.unlink()
+reject(country, "index unavailable")
 from tools import astrology_swiss_provider, astrology_swiss_transit_provider
 for module in (astrology_swiss_provider, astrology_swiss_transit_provider):
     assert Path(module.__file__).is_relative_to(Path(sys.argv[1]))

@@ -89,5 +89,18 @@
     "retrieval": "query-bounded alias-first then candidate-on-demand via GitHub Connect exact commit/path",
     "fail_closed": true,
     "other_profiles": "NOT_ADMITTED_FOR_SHARD_MATERIALIZATION"
+  },
+  "country_timezone_projection": {
+    "status": "PRODUCTION_ADMITTED_PROFILE_500_ONLY",
+    "schema": "astrology-country-timezone-index-v1",
+    "profile": 500,
+    "path": "data/astrology/place/v1/COUNTRY_TIMEZONES.json",
+    "byte_size": 18516,
+    "sha256": "e4fa295f2c086dcde34bda87a346945cdab39259a6a886b3947df1dbc42ebf12",
+    "cities500_sha256": "1523be8c6f083eeee946e1c27a0916474d0f0de4361a15104fcc70218bc4d55e",
+    "countries_sha256": "41c01b0843461207e71ba7530434738a4e7a7c84efd72aba03f547f450ca1ba4",
+    "runtime_owner": "tools/astrology_country_timezone.py",
+    "generator": "tools/generate_astrology_country_timezones.py",
+    "scope": "unknown-time natal country input only; no coordinates"
   }
 }

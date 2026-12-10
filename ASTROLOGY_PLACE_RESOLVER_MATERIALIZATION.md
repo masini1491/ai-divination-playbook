@@ -9,7 +9,7 @@ Status: **TASK-SPECIFIC CANONICAL CONTRACT**
 Place resolution 是 provider-independent input resolution，必須在 natal/transit provider selection 之前完成：
 
 ```text
-named place / country input
+named locality (`place`) input
 → admitted resolver available?
    ├─ yes → deterministic place resolution
    └─ no  → this contract
@@ -23,6 +23,14 @@ named place / country input
 這條 recovery **不因 Swiss 已 PASS 而停用**。ChatGPT host 有 `swisseph` 但沒有 `geonamescache` 時，仍必須先完成本檔的 admitted location resolution；不得改用 generic web geocoding、GeoNames public search page、模型記憶或手填近似座標來冒充 resolver PASS。
 
 Explicit `coordinates + timezone_name` input不需要本檔，直接走 core/provider path。
+
+### 1.1 Country-only / unknown-time natal
+
+`birth.location.country`（GeoNames canonical name、ISO alpha-2 code 或兩者吻合）只適用於未知出生時間的本命 invariant-only route。正式入口 `tools/astrology_orchestrator.py` 會在 provider selection 前直接呼叫 core 內的 `tools/astrology_country_timezone.py`，不載入完整 locality resolver、`geonamescache` 或 alias/candidate shard，也不補座標、出生時間或時區猜測。
+
+用同一個 exact playbook commit 的已驗證 core bundle 載入 `data/astrology/place/v1/COUNTRY_TIMEZONES.json`；bytes 大小、SHA-256、profile 與來源檔指紋由 resolver admission 核准，runtime 讀檔驗證。此索引由 `tools/generate_astrology_country_timezones.py` 從已鎖定的 [GeoNames](https://www.geonames.org/)（[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)；由 `geonamescache==3.0.2` 分發）全份 profile-500 city 資料及 country identity 資料產生，不是單一城市、首都或部分 shard 的推論。
+
+只在該國的資料集時區集合恰為一項時，回傳唯一 IANA timezone 和 resolver／profile／source／index SHA-256 證據。資料缺漏、完整性不符、國名／國碼無法匹配、無時區或多時區都 fail closed；不變更 locality 路徑、其他 population profiles、provider 或 Fact Gate。
 
 ## 2. Canonical authority
 
@@ -48,7 +56,7 @@ aggregate digest: 6e542fd50c4d821d783c74c2f392bea087df68666ba1781970df66d47dc719
 
 ## 3. Fast path
 
-For a place/country request，先檢查 admitted resolver runtime／已驗證 query result or shard cache 是否仍符合 exact data-commit + profile identity；compatible 時直接 reuse。只有 resolver/runtime/cache真的 unavailable 或 identity不足時才進 query-bounded transport。
+For a locality (`place`) request，先檢查 admitted resolver runtime／已驗證 query result or shard cache 是否仍符合 exact data-commit + profile identity；compatible 時直接 reuse。只有 resolver/runtime/cache真的 unavailable 或 identity不足時才進 query-bounded transport。
 
 The original whole-package / model-mediated A-MAT-2 transport remains rejected. A separate query-bounded shard transport is production-admitted for the default profile `500` only。
 
