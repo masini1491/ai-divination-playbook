@@ -37,9 +37,7 @@ This SHA is review evidence only, not a pin. Every maintenance, evaluation or im
 
 ## Recommended execution order
 
-Active near-term Zi Wei work:
-
-1. **ZW-P1-070 — Natal synthesis v1 end-to-end reading evaluation**
+Active near-term Zi Wei work: none currently queued.
 
 Standing guard:
 
@@ -85,57 +83,6 @@ This file is an active / deferred coordination surface, not a completed-work arc
   - affected behavioral / structural validation and canonical read-back close with the production change.
 - rule:
   - this is a standing reconciliation guard, not a request to change current production behavior by itself.
-
-## P1 — active input / natal synthesis work
-
-### ZW-P1-070 — Natal synthesis v1 end-to-end reading evaluation
-
-- type: EVALUATION / INTERPRETATION DELIVERY / PRODUCT SPECIFICITY
-- status: OPEN
-- priority: P1
-- owner: Zi Wei production evaluation
-- blocked_by:
-  - ZW-P1-060 — DONE
-- input_lane_note:
-  - explicit-IANA-timezone readings can proceed directly;
-  - supported Taiwan birthplace-only readings can now use the admitted `ziwei-birthplace-timezone-tw-v1` pre-adapter to resolve `Asia/Taipei` before the existing Gregorian calendar path;
-  - unsupported/non-Taiwan birthplace text still fails closed and requires an explicit IANA timezone.
-- current_authority:
-  - `natal_synthesis_v1` is already production-admitted as a selection-only layer over the default admitted natal claim set;
-  - it creates no new doctrine and does not change optional-module defaults;
-  - the matrix is reading-gap-driven rather than a bulk-completion program.
-- goal:
-  - run a small bounded set of end-to-end production natal readings using current default synthesis behavior;
-  - evaluate whether output is more specific, less repetitive and more chart-structured without doctrine overreach;
-  - inspect whether any remaining genericness is caused by focus selection / ordering or by a recurring missing star×palace semantic distinction.
-- evaluation_dimensions:
-  - specificity / chart distinctiveness;
-  - generic filler / repetition;
-  - traceability to admitted evidence;
-  - cross-signal coherence / useful tension;
-  - doctrine overreach / unsupported semantic inflation.
-- decision_gate:
-  - **A — sufficiently distinctive:** keep matrix low priority and continue output / synthesis refinement only when a concrete UX issue appears;
-  - **B — genericness is retrieval / ordering:** adjust synthesis selection / ranking; do not open new matrix research;
-  - **C — the same star×palace gap recurs across readings:** open only those recurring cells as bounded research candidates under `ZW-P2-026`.
-- current_evaluation:
-  - **Outcome B observed** for brightness default consideration;
-  - canonical evidence: `reports/ziwei/ZIWEI_BRIGHTNESS_DEFAULT_EVALUATION_V1.md`;
-  - 48-case bounded A/B showed `brightness_v1` adds two dignity-availability meta-conditionals in every case and changes the `natal_synthesis_v1` focus set in 47/48 cases, usually displacing more chart-specific signals;
-  - keep `brightness_v1` explicit/profile-bound for now;
-  - **ranking correction DONE** in PR #403 / merge `97e0ea1625ff30953404270fa87c7de660d605e0`: `natal_synthesis_v1` v1.1.0 retains availability-only meta-conditionals in the full selected-claim trace but excludes them from scarce focus slots; exact-main CI `37709664845` PASS;
-  - the same 48-case A/B now preserves baseline focus in 48/48 cases without dropping the extra two brightness conditional claims; next default-on promotion remains **NOT AUTHORIZED / NOT ADMITTED**, because this fixes focus displacement but does not establish value-specific interpretation gains;
-  - any subsequent default-on decision requires a separate bounded promotion judgment; do not open bulk matrix research.
-  - **2026-10-08 source review:** pinned `iztro` and upstream `v2.6.1` brightness source file are byte-identical; 酉宮太陽平／太陰旺／七殺旺, despite differing public document table. Research-only Sun/Moon value-specific candidates remain `DEFERRED_EVIDENCE`; see `references/ziwei/BRIGHTNESS_VALUE_SPECIFIC_SOURCE_RECONCILIATION_V1.md`. No production default or new claim authorized.
-- boundaries:
-  - no synthetic user-perceived-accuracy score;
-  - no optimization that promotes semantics merely because a reading feels resonant;
-  - no new doctrine, calculation-engine change or optional-module default change from this evaluation alone;
-  - the 14 unreviewed 疾厄宮 identities remain a separate health-safe research path.
-- completion_gate:
-  - a small bounded reading sample is reviewed against the dimensions above;
-  - the dominant outcome is classified as A / B / C with concrete evidence;
-  - any follow-up is persisted only as the minimum bounded coordination delta required by that outcome.
 
 ## P2 — deferred / trigger-based research
 
@@ -192,9 +139,16 @@ This file is an active / deferred coordination surface, not a completed-work arc
 - bounded_scope: read-only comparison of one annual-transit case using synthetic inputs. Record each source revision, naming/profile, year-boundary convention, how the annual stem and its four mappings are selected, expected structured fields, and any disagreement. Separate calculation facts from interpretation.
 - boundary: no prototype or code execution, no new interpretation claims, no expansion to other temporal layers, no change to defaults or production admission.
 
-## Completed routing anchors
+## Completed coordination pointers / routing anchors
 
-These headings remain only because other current repository surfaces point to their fragment identifiers.
+Keep only compact anti-rediscovery pointers and headings needed by current references.
+
+### ZW-P1-070 — Natal synthesis v1 end-to-end reading evaluation
+
+- status: DONE
+- outcome: **B — retrieval/selection**, not a recurring star×palace doctrine gap. Six bounded synthetic readings were reviewed; [PR #462](https://github.com/masini1491/ai-divination-playbook/pull/462) fixed missing focus only for explicitly requested palaces with no initial focus.
+- closure evidence: exact-main [CI](https://github.com/masini1491/ai-divination-playbook/actions/runs/48505185453) passed at `15c4fd3648784f452eb88486f0fecc83ef9f13f9`; three synthetic Scope-A cases passed in a fresh ordinary ChatGPT chat using the matching main-push artifact (two bounded recoveries and one unchanged existing-focus control).
+- retained boundary: no new matrix research, doctrine, temporal scope or optional-module default change; `brightness_v1` remains explicit/profile-bound per `reports/ziwei/ZIWEI_BRIGHTNESS_DEFAULT_EVALUATION_V1.md`.
 
 ### ZW-P2-030 — Non-Asia/Taipei civil-time input normalization
 
@@ -283,7 +237,7 @@ Unless the user explicitly asks for a different bounded Zi Wei task, a fresh dev
 2. read ZIWEI_BACKLOG.md
 3. reconcile changed status against canonical owners
 4. enforce ZW-P0-003 alongside any affected production change
-5. continue ZW-P1-070 small end-to-end natal synthesis evaluation using explicit IANA timezone or the admitted Taiwan birthplace pre-adapter
+5. do not reopen completed ZW-P1-070 without a concrete new natal regression or explicitly approved new evaluation
 6. keep ZW-P2-026 deferred unless its recurring-gap / explicit-research trigger appears
 ```
 
