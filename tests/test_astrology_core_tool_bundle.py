@@ -79,4 +79,70 @@ class AstrologyCoreToolBundleTests(unittest.TestCase):
             self.assertEqual(0,p.returncode,msg=p.stdout+"\n"+p.stderr)
             self.assertIn('"ok": true',p.stdout)
 
+    def test_materialized_chatgpt_entrypoint_routes_both_natal_modes_without_host_swiss(self):
+        # -I -S excludes checkout paths, site packages, and host Swiss.
+        # Only the freshly materialized core is put on sys.path.
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            self.g.materialize(self.b, root, "test-exact-commit")
+            script = """
+import importlib.util
+import json
+from pathlib import Path
+import sys
+
+sys.path.insert(0, sys.argv[1])
+assert importlib.util.find_spec("swisseph") is None
+from tools import astrology_orchestrator
+assert Path(astrology_orchestrator.__file__).is_relative_to(Path(sys.argv[1]))
+
+location = {
+    "coordinates": {"latitude": 25.04, "longitude": 121.56, "timezone_name": "Asia/Taipei"},
+}
+def run(case, birth):
+    result = astrology_orchestrator.run_request(
+        {
+            "schema_name": "astrology_reading_request",
+            "schema_version": "1.0.0",
+            "reading_mode": "natal",
+            "subject_ref": case,
+            "birth": {**birth, "location": location},
+        },
+        host_family="chatgpt",
+    )
+    assert result["status"] == "admitted"
+    bundle = result["fact_bundles"]["natal"]
+    assert bundle["provider"]["provider_id"] == "astronomy-engine-natal-v1"
+    return result["normalized_request"]["birth"], bundle
+
+known_birth, known = run(
+    "synthetic-exact", {"local_datetime": "1992-04-15T10:24:00", "birth_time_certainty": "exact"}
+)
+assert known_birth["house_system_selection"] == "project_default"
+assert known["configuration"]["house_system"] == "Placidus"
+assert len(known["facts"]["houses"]) == 12
+assert {"Ascendant", "Midheaven"} <= {row["object_id"] for row in known["facts"]["objects"]}
+
+_, unknown = run("synthetic-unknown", {"local_date": "2021-02-12", "birth_time_certainty": "unknown"})
+assert unknown["configuration"]["house_system"] is None
+assert not unknown["facts"]["houses"] and not unknown["facts"]["aspects"]
+assert unknown["facts"]["objects"]
+assert {"Ascendant", "Midheaven"}.isdisjoint(row["object_id"] for row in unknown["facts"]["objects"])
+assert all("longitude_deg" not in row and "house_number" not in row for row in unknown["facts"]["objects"])
+from tools import astrology_swiss_provider, astrology_swiss_transit_provider
+for module in (astrology_swiss_provider, astrology_swiss_transit_provider):
+    assert Path(module.__file__).is_relative_to(Path(sys.argv[1]))
+print(json.dumps({"exact": known["configuration"]["house_system"], "unknown": "invariant_signs"}))
+"""
+            result = subprocess.run(
+                [sys.executable, "-I", "-S", "-c", script, str(root)],
+                cwd=root,
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertEqual({"exact": "Placidus", "unknown": "invariant_signs"}, json.loads(result.stdout))
+
 if __name__=="__main__": unittest.main()

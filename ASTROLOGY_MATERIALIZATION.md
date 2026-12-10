@@ -2,7 +2,7 @@
 
 Status: **TASK-SPECIFIC CANONICAL CONTRACT**
 
-本檔只在 explicit Astrology production 已命中 `ASTROLOGY.md`，且 `ASTROLOGY_PROVIDER_ROUTING_V1.json` / provider selector已因 non-ChatGPT、Swiss host probe FAIL、unknown-time或 transit fallback 落到 portable `astronomy-engine-natal-v1`／`astronomy-engine-transit-v1` path後，ChatGPT local runtime仍缺少 verified Astrology core tools或 `astronomy-engine` 時載入。它是 portable fallback 的 materialization owner，不取得 provider-preference、method routing、interpretation、claim admission、place-resolution或 research authority。
+本檔只在 explicit Astrology production 已命中 `ASTROLOGY.md`，且 local runtime 缺少所選路徑需要的 verified Astrology core tools、provider routing 依賴或 portable `astronomy` 時載入。本檔擁有 deterministic core 的 materialization，不取得 provider-preference、method routing、interpretation、claim admission、place-resolution 或 research authority。
 
 ## 1. Canonical authority
 
@@ -19,7 +19,7 @@ admissions/astrology/ASTROLOGY_PROVIDER_ADMISSION_V1.json
 admissions/astrology/ASTROLOGY_TRANSIT_PROVIDER_ADMISSION_V1.json
 ```
 
-Provider preference／fallback policy另由 `ASTROLOGY_PROVIDER_ROUTING_V1.json` 擁有；本檔只 materialize portable Astronomy fallback，不得安裝、下載或 vendor Swiss/PySwissEph。
+Provider preference／fallback policy 另由 `ASTROLOGY_PROVIDER_ROUTING_V1.json` 擁有。Core bundle 同版攜帶 provider selector、已准入的 Swiss natal／transit Python wrappers、routing manifest 與兩份 Swiss admission manifests，讓 `host_family=chatgpt` 可執行原有 probe 與 fallback。這些是 Repo 原始碼與治理檔，不是 Swiss binary 或星曆資料；仍不得安裝、下載或 vendor Swiss／PySwissEph。
 
 Core astronomical dependency固定為：
 

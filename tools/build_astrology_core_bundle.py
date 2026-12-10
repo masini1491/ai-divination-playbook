@@ -27,6 +27,13 @@ PROJECT_PATHS=(
  "tools/astrology_provider.py",
  "tools/astrology_transit_provider.py",
  "tools/astrology_orchestrator.py",
+ # Route wrappers and their exact policy inputs; never bundle the host Swiss binary.
+ "tools/astrology_provider_selector.py",
+ "tools/astrology_swiss_provider.py",
+ "tools/astrology_swiss_transit_provider.py",
+ "ASTROLOGY_PROVIDER_ROUTING_V1.json",
+ "admissions/astrology/ASTROLOGY_SWISS_PROVIDER_ADMISSION_V1.json",
+ "admissions/astrology/ASTROLOGY_SWISS_TRANSIT_PROVIDER_ADMISSION_V1.json",
  "tools/astrology_extended_ephemeris.py",
  "tools/astrology_rulership_projection.py",
  "tools/astrology_aspect_projection.py",
@@ -163,8 +170,12 @@ def verify_bundle(bundle:dict[str,object], *, compare_project:bool=True)->list[s
             if dep.get(k)!=v: errors.append(f"dependency {k} mismatch")
         scope=bundle.get("scope",{})
         if scope.get("place_resolver_included") is not False: errors.append("place resolver must remain excluded")
+        entries=bundle["source_files"]
+        expected_paths=(*PROJECT_PATHS,*DEPENDENCY_SHA256,"third_party/astronomy-engine/LICENSE")
+        if tuple(entry["path"] for entry in entries)!=expected_paths:
+            errors.append("source file manifest does not match core bundle contract")
         archive=decode_archive(bundle); cursor=0
-        for entry in bundle["source_files"]:
+        for entry in entries:
             size=int(entry["byte_size"])
             if int(entry["offset"])!=cursor: errors.append(f"{entry['path']} offset mismatch")
             part=archive[cursor:cursor+size]
