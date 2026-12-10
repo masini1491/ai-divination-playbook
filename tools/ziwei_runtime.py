@@ -298,18 +298,17 @@ def _compose(chart:dict[str,Any], request:ZiWeiReadingRequest, calendar:dict[str
         enabled_source_ids=frozenset(request.enabled_source_ids),
     )
     registries=_production_registries(request.optional_modules)
-    retrieval=_retrieval.retrieve_claims(packet,registries)
-    frame=_retrieval.compose_frame(packet,retrieval)
     base_claim_ids=frozenset(
         claim["claim_id"]
         for registry in registries[:len(ADMITTED_REGISTRIES)]
         for claim in registry.get("claims", [])
     )
-    natal_synthesis=_retrieval.select_natal_synthesis_focus(
+    retrieval,natal_synthesis=_retrieval.retrieve_natal_synthesis(
         packet,
-        retrieval,
+        registries,
         eligible_claim_ids=base_claim_ids,
     )
+    frame=_retrieval.compose_frame(packet,retrieval)
     conflicts=frame["conflicts"]
     evidence_states={"source_backed","project_adopted"}
     if conflicts:

@@ -105,7 +105,12 @@ def _evaluate_conditional_activation(packet: FactPacket, claim: dict[str, Any]) 
         "matched_forbids": sorted(set(forbids).intersection(packet.facts)),
     }
 
-def _claim_matches(packet: FactPacket, claim: dict[str, Any]) -> tuple[bool, str, dict[str, Any] | None]:
+def _claim_matches(
+    packet: FactPacket,
+    claim: dict[str, Any],
+    *,
+    supplemental_star_core_ids: frozenset[str] = frozenset(),
+) -> tuple[bool, str, dict[str, Any] | None]:
     app = claim.get("applicability", {})
     if app.get("temporal_scope") != packet.temporal_scope:
         return False, "temporal_scope_mismatch", None
@@ -116,7 +121,11 @@ def _claim_matches(packet: FactPacket, claim: dict[str, Any]) -> tuple[bool, str
         subject=claim.get("subject")
         if isinstance(subject,str) and subject:
             claim_subjects.add(subject)
-    if packet.requested_subjects and not claim_subjects.intersection(packet.requested_subjects):
+    bounded_star_core = (
+        claim.get("claim_type") == "star_core"
+        and claim.get("claim_id") in supplemental_star_core_ids
+    )
+    if packet.requested_subjects and not claim_subjects.intersection(packet.requested_subjects) and not bounded_star_core:
         return False, "subject_not_requested", None
     requires = set(app.get("requires", []))
     if not requires.issubset(packet.facts):
@@ -132,6 +141,8 @@ def _claim_matches(packet: FactPacket, claim: dict[str, Any]) -> tuple[bool, str
 def retrieve_claims(
     packet: FactPacket,
     registries: Iterable[dict[str, Any]] | None = None,
+    *,
+    supplemental_star_core_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     regs = list(registries) if registries is not None else load_registries()
     selected: list[dict[str, Any]] = []
@@ -154,7 +165,9 @@ def retrieve_claims(
             if packet.enabled_source_ids and not set(claim.get("source_refs", [])).intersection(packet.enabled_source_ids):
                 omissions.append({"claim_id": cid, "reason": "source_not_enabled"})
                 continue
-            matched, reason, activation = _claim_matches(packet, claim)
+            matched, reason, activation = _claim_matches(
+                packet, claim, supplemental_star_core_ids=supplemental_star_core_ids,
+            )
             if activation is not None:
                 conditional_evaluations.append({
                     "claim_id": cid,
@@ -238,6 +251,7 @@ def select_natal_synthesis_focus(
     eligible_claim_ids: frozenset[str] | set[str],
     target_min: int = NATAL_SYNTHESIS_FOCUS_MIN,
     target_max: int = NATAL_SYNTHESIS_FOCUS_MAX,
+    bounded_l5_palaces: frozenset[str] | None = None,
 ) -> dict[str, Any]:
     """Select a small evidence-bounded natal focus without generating doctrine."""
     if not (1 <= target_min <= target_max):
@@ -299,6 +313,8 @@ def select_natal_synthesis_focus(
             occupancies.append((parts[1], parts[2]))
 
     for star, palace in occupancies:
+        if bounded_l5_palaces is not None and palace not in bounded_l5_palaces:
+            continue
         if (star, palace) in exact_star_palace:
             continue
         star_claim = by_subject_type.get((star, "star_core"))
@@ -378,6 +394,55 @@ def select_natal_synthesis_focus(
         "rendering_boundary": "use_only_referenced_admitted_claim_statements_no_new_doctrine",
         "final_prose_authority": False,
     }
+
+
+def retrieve_natal_synthesis(
+    packet: FactPacket,
+    registries: Iterable[dict[str, Any]],
+    *,
+    eligible_claim_ids: frozenset[str],
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Recover a narrow palace-only natal focus without widening the requested subjects."""
+    regs = tuple(registries)
+    initial = retrieve_claims(packet, regs)
+    focus = select_natal_synthesis_focus(packet, initial, eligible_claim_ids=eligible_claim_ids)
+    if (
+        focus["focus_count"] or packet.temporal_scope != "natal_baseline"
+        or not packet.requested_subjects or "fact_available:palace_occupancy" not in packet.facts
+        or not all(f"palace_present:{p}" in packet.facts for p in packet.requested_subjects)
+    ):
+        return initial, focus
+
+    # An eligible palace-domain claim must already have been selected. Only use
+    # actual same-palace occupancy; do not import opposite/sanfang or optional evidence.
+    palaces = packet.requested_subjects.intersection(
+        c["subject"] for c in initial["selected_claims"]
+        if c["claim_type"] == "palace_domain" and c["claim_id"] in eligible_claim_ids
+    )
+    occupants = {
+        parts[1]
+        for fact in packet.facts
+        if (parts := fact.split(":", 2))[0] == "star_in_palace"
+        and len(parts) == 3 and parts[2] in palaces
+    }
+    supplemental = frozenset(
+        c["claim_id"]
+        for reg in regs for c in reg.get("claims", [])
+        if c.get("claim_type") == "star_core" and c.get("subject") in occupants
+        and c["claim_id"] in eligible_claim_ids
+    )
+    if not supplemental:
+        return initial, focus
+
+    # The normal source, predicate and conflict checks still apply. The bypass
+    # affects only subject matching of these exact admitted star-core IDs.
+    recovered = retrieve_claims(packet, regs, supplemental_star_core_ids=supplemental)
+    recovered_focus = select_natal_synthesis_focus(
+        packet, recovered, eligible_claim_ids=eligible_claim_ids, bounded_l5_palaces=palaces,
+    )
+    if recovered_focus["focus_count"]:
+        return recovered, recovered_focus
+    return initial, focus
 
 
 def compose_frame(packet: FactPacket, retrieval: dict[str, Any]) -> dict[str, Any]:
