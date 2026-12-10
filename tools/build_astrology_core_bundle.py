@@ -27,6 +27,10 @@ PROJECT_PATHS=(
  "tools/astrology_provider.py",
  "tools/astrology_transit_provider.py",
  "tools/astrology_orchestrator.py",
+ # Country-only timezone resolution is a small verified projection, not the full place resolver.
+ "tools/astrology_country_timezone.py",
+ "admissions/astrology/ASTROLOGY_PLACE_RESOLVER_ADMISSION_V1.json",
+ "data/astrology/place/v1/COUNTRY_TIMEZONES.json",
  # Route wrappers and their exact policy inputs; never bundle the host Swiss binary.
  "tools/astrology_provider_selector.py",
  "tools/astrology_swiss_provider.py",
@@ -110,7 +114,8 @@ def build_bundle()->dict[str,object]:
       },
       "scope":{
         "natal_core":True,"transit_core":True,"explicit_coordinates_plus_iana_timezone":True,
-        "place_resolver_included":False,"geonamescache_included":False
+        "place_resolver_included":False,"geonamescache_included":False,
+        "country_timezone_index_included":True
       },
       "archive":{
         "layout":"raw-concat-by-source_files-order","decoded_size":len(archive),"sha256":sha256(archive),
@@ -169,7 +174,10 @@ def verify_bundle(bundle:dict[str,object], *, compare_project:bool=True)->list[s
                     "revision":DEPENDENCY_REVISION,"license":DEPENDENCY_LICENSE}.items():
             if dep.get(k)!=v: errors.append(f"dependency {k} mismatch")
         scope=bundle.get("scope",{})
-        if scope.get("place_resolver_included") is not False: errors.append("place resolver must remain excluded")
+        if scope.get("place_resolver_included") is not False or scope.get("geonamescache_included") is not False:
+            errors.append("full place resolver and geonamescache must remain excluded")
+        if scope.get("country_timezone_index_included") is not True:
+            errors.append("country timezone index must be included")
         entries=bundle["source_files"]
         expected_paths=(*PROJECT_PATHS,*DEPENDENCY_SHA256,"third_party/astronomy-engine/LICENSE")
         if tuple(entry["path"] for entry in entries)!=expected_paths:

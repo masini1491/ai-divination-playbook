@@ -21,6 +21,7 @@ class AstrologyMaterializationDiscoverabilityTests(unittest.TestCase):
         self.assertEqual("ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION.md",c["place_resolver_materialization_contract"])
         self.assertEqual("tools/build_astrology_core_bundle.py",c["core_transport_generator"])
         self.assertIn("place-resolver-excluded",c["core_bundle_scope"])
+        self.assertIn("unknown-time-natal-country-timezone-index",c["core_bundle_scope"])
         self.assertEqual("production-admitted-profile-500-query-bounded",c["place_resolver_materialization_status"])
         self.assertEqual("reports/astrology/ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION_FEASIBILITY.md",c["place_resolver_materialization_decision"])
         self.assertIn("profile-500-query-bounded-shards",c["place_resolver_cold_start_fallback"])
@@ -105,7 +106,7 @@ class AstrologyMaterializationDiscoverabilityTests(unittest.TestCase):
         self.assertIn("ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION.md",text)
         self.assertIn("verified cache reuse / Host Capability Gate",text)
         self.assertIn("禁止 full-bundle-first",text)
-        self.assertIn("Core materialization只涵蓋 explicit coordinates + IANA timezone",text)
+        self.assertIn("未知時刻本命的國別時區索引，不含完整 locality resolver",text)
         self.assertLess(
             text.index("ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION.md"),
             text.index("Provider selection依"),

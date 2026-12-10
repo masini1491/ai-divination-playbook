@@ -33,7 +33,7 @@ MIT
 
 ## 2. Core / resolver split
 
-A-MAT-1只解決 **core deterministic calculation**：
+A-MAT-1提供 **core deterministic calculation** 與未知出生時刻本命的精簡國別時區解析：
 
 ```text
 explicit coordinates
@@ -48,10 +48,10 @@ explicit coordinates
 ```text
 tools/astrology_place_resolver.py
 geonamescache==3.0.2
-GeoNames datasets
+full GeoNames city/country datasets
 ```
 
-因此 `place`／`country` name input仍與 core bundle分層：installed admitted resolver可直接使用；resolver runtime/cache缺失時，必須改讀 `ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION.md`。該 owner 的 profile-500 query-bounded transport與 astronomical provider selection無關。不得因 core bundle或 Swiss probe PASS 就宣稱 resolver path已完成；也不得用 generic web geocoding或模型猜座標／timezone補洞。
+具名 locality（`place`）仍與 core bundle 分層：installed admitted resolver 可直接使用；resolver runtime/cache 缺失時，依 `ASTROLOGY_PLACE_RESOLVER_MATERIALIZATION.md` 的 profile-500 query-bounded locality transport。未知出生時刻本命的 `country` 則由 core bundle 內的同版、可驗證國別時區索引處理，不裝套件、不讀 locality shards。兩條路徑均在 provider selection 之前完成；不能用 core bundle 或 Swiss probe PASS 代替解析證據，也不得用 generic web geocoding 或模型猜測補洞。
 
 ## 3. Local miss is not source unavailability
 
