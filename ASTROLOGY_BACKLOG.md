@@ -110,6 +110,18 @@ This item is a standing reconciliation guard. It is not a request to change curr
   - exact 唐綺陽 compatibility remains forbidden until independently established.
 
 
+### AST-P2-050 — Source-bounded transit Mars through the natal tenth house
+
+- type: RESEARCH / SEMANTIC-ADMISSION CANDIDATE
+- status: DEFERRED
+- priority: P2
+- owner: Astrology transit research
+- trigger: a separately authorized, bounded evaluation of this single planet × house combination; no automatic promotion or adjacent entries.
+- scope: test one symbolic framing only: the verified interval can be used to reflect on which professional goal to pursue more actively. Do not infer promotion, resignation, increased workload or conflict. Natal Mars, other planets/houses and Mars–MC aspects are distinct and remain out of scope.
+- candidate sources (practitioner accounts, not predictive evidence): [Annie Heese, Mars Transits the Tenth House](https://cafeastrology.com/marstransitshouses.html); [Chris Brennan and Sylvi Osland, Episode 318 transcript, tenth-house transit discussion](https://theastrologypodcast.com/transcripts/tap-ep-318-transcript-mars-in-astrology-meaning-and-significations/). Keep locators and original paraphrases only.
+- evaluation: reuse the synthetic [#470](https://github.com/masini1491/ai-divination-playbook/pull/470) case. Positive: exact birth time, one verified Placidus natal chart and a matching Mars entry to / exit from house 10 in the same interval. Negative: natal-only placement, a different moving body/house, or an uncertain/incomplete interval must not yield the claim. Keep calculated facts separate from the symbolic reading.
+- completion gate: document source scope and positive/negative results, then separately decide whether to admit the specific claim or keep it unsupported. [Current transit boundary](ASTROLOGY_TRANSIT.md#6-transit-unsupported--uncertainty) stays in force. No calculation, ordinary routing, package, or production change is authorized by this entry.
+
 ## SHARED / pointer-only coordination
 
 ### AST-SHARED-002 — Astrology × Zi Wei reconciliation pointer
