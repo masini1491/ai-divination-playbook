@@ -106,6 +106,8 @@ Typed selector只做 deterministic evidence selection；不取得 free-text NLU�
 
 ## 5. Production Handoff / Output Boundary
 
+兩種解讀入口需要獨立的同版素材；core-only 執行包不含解讀層。冷啟動交接見 [解讀層同版交接包](ASTROLOGY_MATERIALIZATION.md#10-解讀層同版交接包)。僅排盤／出圖不抓解讀包。
+
 Production支援 exact-reference與typed-selector兩條 composition-only path；兩者最後都必須保留：
 
 ```text

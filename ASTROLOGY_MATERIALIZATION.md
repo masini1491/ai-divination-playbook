@@ -251,3 +251,19 @@ ASTROLOGY.md → interpretation / output governance
 ### 下降與天底的宮位欄
 
 已驗證的 Placidus 盤將下降與天底分別標成「第 7 宮宮頭」與「第 4 宮宮頭」。Whole Sign 盤則按同次已驗證宮頭列出實際落宮，不把天底固定為第四宮。此欄只改呈現，不建立新角度、改寫 Fact Bundle 或擴充解讀。
+
+## 10. 解讀層同版交接包
+
+僅在本次明確使用 production exact-reference／typed-selector 解讀入口且缺少已驗證素材時適用；純排盤、行運計算或出圖不取此包。先照 §4 建立同 commit 的 core 驗證，再依第 10 節補解讀層。不改 core 包、PR 測試包、地名資料或任何語意准入。
+
+整檔無法直傳時，以 GitHub Connect 尋找同一 exact commit 成功的 **main push** Validate Playbook run 及未過期的 `astrology-interpretation-handoff-<完整 SHA>`，再用 `download_workflow_artifact` 取得原生 ZIP。此 companion 只含五份解讀工具與 production manifest 允許的 claim registries，不含星曆、個資、地名套件、Vault 資料或未准入的參考 registry。它只是 transport，不是新增規則或來源權威。
+
+在新的隔離目錄重新驗過同版 core（不把 companion 寫入長期固定快取）。從同 commit 經 Connector 取 `tools/build_astrology_interpretation_handoff.py`，先重算其 Git blob 並與 Connector 上該檔身分比對，通過後才執行。以 GitHub 回傳的 artifact SHA-256（去掉 `sha256:` 前綴）及固定 commit 驅動：
+
+```text
+python -I -S -B build_astrology_interpretation_handoff.py stage <artifact.zip> <verified-core-root> --commit <exact-SHA> --sha256 <artifact-SHA-256>
+```
+
+stage 先驗 ZIP digest、允許的路徑、exact commit、同版 core archive、已納入的 registry 與逐檔 SHA-256／Git blob，再寫入讀回及 `interpretation_handoff_verification.json`。若 digest、來源、必要檔案、registry 集合或讀回不符，停止這條路徑；不可執行只有部分檔案落地的解讀入口。Artifact 缺失或過期不代表整體不可用；可依既有獨立逐檔核對，否則如實回報未完成，不能把 core-only PASS 當成解讀可執行。
+
+驗證／保存 `interpretation_handoff_verification.json` 只證明素材交接，解讀入口的正負控制、同次輸出及獨立的新聊天室驗收仍需實際執行。
