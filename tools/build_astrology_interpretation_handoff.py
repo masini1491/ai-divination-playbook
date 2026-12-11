@@ -5,6 +5,7 @@ import argparse
 import hashlib
 from io import BytesIO
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import stat
@@ -16,6 +17,11 @@ AUTHORITY = "workflow-interpretation-handoff-metadata-only"
 MANIFEST = "INTERPRETATION_HANDOFF_MANIFEST.json"
 CORE_MARKER = "core_bundle_verification.json"
 RECEIPT = "interpretation_handoff_verification.json"
+PR_AUTHORITY = "workflow-pr-test-interpretation-handoff-metadata-only"
+PR_CORE_AUTHORITY = "workflow-pr-test-handoff-metadata-only"
+PR_RECEIPT = "interpretation_pr_test_handoff_verification.json"
+PR_VERIFIER = "tools/build_astrology_interpretation_handoff.py"
+PRODUCTION_CACHE = Path("/mnt/data/divination-astrology-runtime")
 BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
 ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
 TOOLS = {
@@ -72,9 +78,7 @@ def git(root, *args):
     return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout
 
 
-def build(root, output, commit):
-    require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
-    require(git(root, "rev-parse", "HEAD").decode().strip() == commit, "checkout commit mismatch")
+def tree_entries(root, commit):
     entries = {}
     for entry in git(root, "ls-tree", "-rz", commit, "--", "tools", "references/astrology",
                      BUNDLE, ADMISSION).split(b"\0"):
@@ -83,10 +87,24 @@ def build(root, output, commit):
         header, path = entry.split(b"\t", 1)
         mode, kind, blob = header.decode("ascii").split()
         entries[path.decode("utf-8")] = (mode, kind, blob)
+    return entries
+
+
+def build(root, output, commit):
+    require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
+    require(git(root, "rev-parse", "HEAD").decode().strip() == commit, "checkout commit mismatch")
+    return _build(root, output, commit)
+
+
+def _build(root, output, commit, *, pr=None, core_handoff=None):
+    entries = tree_entries(root, commit)
+    merged = tree_entries(root, pr["validation_merge_commit"]) if pr else None
 
     def read(path):
         entry = entries.get(path)
         require(entry is not None and entry[:2] == ("100644", "blob"), f"not a tracked regular file: {path}")
+        if merged is not None:
+            require(merged.get(path) == entry, f"PR head differs from validated merge tree: {path}")
         data = git(root, "cat-file", "blob", entry[2])
         require(len(data) <= MAX_BYTES and identity(data)["git_blob_sha"] == entry[2], f"Git identity mismatch: {path}")
         return data
@@ -95,8 +113,8 @@ def build(root, output, commit):
     ids = admitted_ids(json.loads(admit))
     selected = registry_selection((p for p in entries if REGISTRY.fullmatch(p)), read, ids)
     payload = {p: read(p) for p in sorted(TOOLS | set(selected.values()))}
-    require(sum(map(len, payload.values())) <= MAX_BYTES, "interpretation transport size cap exceeded")
-    core = json.loads(read(BUNDLE))
+    bundle = read(BUNDLE)
+    core = json.loads(bundle)
     require(core.get("source_repository") == REPO
             and core.get("authority") == "derived-transport-cache-only", "unexpected core authority")
     require(not payload.keys() & {row["path"] for row in core["source_files"]}, "core and companion overlap")
@@ -110,13 +128,63 @@ def build(root, output, commit):
         "registries": selected,
         "files": {p: identity(data) for p, data in payload.items()},
     }
+    if pr:
+        require(core_handoff["files"].get(BUNDLE) == {
+            "byte_size": len(bundle), "sha256": sha(bundle),
+        }, "PR core handoff bundle identity mismatch")
+        verifier = read(PR_VERIFIER)
+        meta.update(pr)
+        meta.update(authority=PR_AUTHORITY, verifier_path=PR_VERIFIER, verifier=identity(verifier))
+        payload[PR_VERIFIER] = verifier
+    encoded_manifest = (json.dumps(meta, indent=2, sort_keys=True) + "\n").encode("utf-8")
+    require(sum(map(len, payload.values())) + (len(encoded_manifest) if pr else 0) <= MAX_BYTES,
+            "interpretation transport size cap exceeded")
     output.mkdir(parents=True, exist_ok=False)
     for path, data in payload.items():
         dst = output / path
         dst.parent.mkdir(parents=True, exist_ok=True)
         dst.write_bytes(data)
-    (output / MANIFEST).write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    (output / MANIFEST).write_bytes(encoded_manifest)
     return meta
+
+
+def pr_binding(number, head, base, merge, run_id):
+    require(type(number) is int and number > 0, "invalid PR number")
+    require(type(run_id) is int and run_id > 0, "invalid validation run ID")
+    require(all(isinstance(s, str) and re.fullmatch(r"[0-9a-f]{40}", s)
+                for s in (head, base, merge)) and len({head, base, merge}) == 3,
+            "distinct exact PR head/base/merge SHAs required")
+    return {"pull_request_number": number, "playbook_commit": head,
+            "validation_base_commit": base, "validation_merge_commit": merge,
+            "validation_run_id": run_id}
+
+
+def read_pr_core_handoff(path, binding):
+    manifest = json.loads(path.read_bytes())
+    require(manifest.get("schema_version") == 1 and manifest.get("authority") == PR_CORE_AUTHORITY
+            and manifest.get("source_repository") == REPO and manifest.get("bundle_path") == BUNDLE
+            and type(manifest.get("pull_request_number")) is int
+            and all(manifest.get(k) == v for k, v in binding.items() if k != "validation_run_id")
+            and isinstance(manifest.get("files"), dict) and BUNDLE in manifest["files"],
+            "PR core handoff identity mismatch")
+    return manifest
+
+
+def build_pr(root, output, core_manifest, *, event_name, event, repository, merge_sha, run_id):
+    require(event_name == "pull_request" and repository == REPO, "only same-repository PR tests")
+    pr = event["pull_request"]
+    require((pr["head"].get("repo") or {}).get("full_name") == REPO
+            and pr["base"]["repo"]["full_name"] == REPO and pr["base"]["ref"] == "main",
+            "only same-repository PRs targeting main")
+    require(event["number"] == pr["number"], "PR identity mismatch")
+    binding = pr_binding(event["number"], pr["head"]["sha"], pr["base"]["sha"], merge_sha, run_id)
+    head, base = binding["playbook_commit"], binding["validation_base_commit"]
+    require(git(root, "rev-parse", "HEAD").decode().strip() == merge_sha,
+            "validated checkout does not match CI merge commit")
+    require(git(root, "rev-list", "--parents", "-n", "1", merge_sha).decode().split()
+            == [merge_sha, base, head], "CI merge commit is not the PR base/head pair")
+    core_handoff = read_pr_core_handoff(core_manifest, binding)
+    return _build(root, output, head, pr=binding, core_handoff=core_handoff)
 
 
 def checked_path(root, path):
@@ -131,6 +199,18 @@ def checked_path(root, path):
 
 
 def stage(package, root, commit, expected_digest):
+    return _stage(package, root, commit, expected_digest)
+
+
+def stage_pr(package, root, commit, expected_digest, *, core_manifest, number, base, merge, run_id):
+    binding = pr_binding(number, commit, base, merge, run_id)
+    require(not root.resolve().is_relative_to(PRODUCTION_CACHE.resolve()),
+            "PR test requires an isolated root, not the production cache")
+    read_pr_core_handoff(core_manifest, binding)
+    return _stage(package, root, commit, expected_digest, pr=binding)
+
+
+def _stage(package, root, commit, expected_digest, *, pr=None):
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
     require(re.fullmatch(r"[0-9a-f]{64}", expected_digest), "expected artifact SHA-256 required")
     require(package.stat().st_size <= MAX_BYTES, "artifact exceeds size cap")
@@ -158,20 +238,28 @@ def stage(package, root, commit, expected_digest):
                 and all(not i.is_dir() and not stat.S_ISLNK(i.external_attr >> 16) for i in infos),
                 "invalid archive members")
         meta = json.loads(z.read(MANIFEST))
-        require(meta.get("schema_version") == 1 and meta.get("authority") == AUTHORITY
+        require(meta.get("schema_version") == 1
+                and meta.get("authority") == (PR_AUTHORITY if pr else AUTHORITY)
                 and meta.get("source_repository") == REPO and meta.get("playbook_commit") == commit
                 and meta.get("core_archive_sha256") == core["archive_sha256"]
                 and meta.get("production_admission_sha256") == sha(admit),
                 "companion does not match verified core and commit")
         files = meta["files"]
-        require(names == set(files) | {MANIFEST} and TOOLS <= set(files), "unexpected or missing payload files")
+        auxiliary = {PR_VERIFIER} if pr else set()
+        require(names == set(files) | {MANIFEST} | auxiliary and TOOLS <= set(files)
+                and not auxiliary.intersection(files), "unexpected or missing payload files")
+        if pr:
+            require(all(meta.get(k) == v for k, v in pr.items()), "companion PR/run identity mismatch")
+            require(meta.get("verifier_path") == PR_VERIFIER
+                    and meta.get("verifier") == identity(z.read(PR_VERIFIER)), "PR verifier identity mismatch")
         registries = set(files) - TOOLS
         require(meta["registries"] == registry_selection(registries, z.read, ids)
                 and set(meta["registries"].values()) == registries, "unexpected or missing registry")
         payload = {p: z.read(p) for p in files}
     destinations = {p: checked_path(root, p) for p in payload}
-    receipt = checked_path(root, RECEIPT)
-    require(not receipt.exists() and not any(dst.exists() for dst in destinations.values()),
+    receipt = checked_path(root, PR_RECEIPT if pr else RECEIPT)
+    require(not any(checked_path(root, name).exists() for name in (RECEIPT, PR_RECEIPT))
+            and not any(dst.exists() for dst in destinations.values()),
             "fresh verified root required; no overwrite")
     for p, b in payload.items():
         require(identity(b) == files[p], f"companion file digest mismatch: {p}")
@@ -193,16 +281,36 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("output", type=Path)
     b.add_argument("--commit", required=True)
-    s = sub.add_parser("stage")
-    s.add_argument("package", type=Path)
-    s.add_argument("verified_root", type=Path)
-    s.add_argument("--commit", required=True)
-    s.add_argument("--sha256", required=True)
+    pb = sub.add_parser("build-pr")
+    pb.add_argument("output", type=Path)
+    pb.add_argument("--core-manifest", type=Path, required=True)
+    for action in ("stage", "stage-pr"):
+        s = sub.add_parser(action)
+        s.add_argument("package", type=Path)
+        s.add_argument("verified_root", type=Path)
+        s.add_argument("--commit", required=True)
+        s.add_argument("--sha256", required=True)
+        if action == "stage-pr":
+            s.add_argument("--core-manifest", type=Path, required=True)
+            s.add_argument("--pr-number", type=int, required=True)
+            s.add_argument("--base", required=True)
+            s.add_argument("--merge", required=True)
+            s.add_argument("--run-id", type=int, required=True)
     a = parser.parse_args()
-    result = (build(Path.cwd(), a.output, a.commit) if a.action == "build"
-              else stage(a.package, a.verified_root, a.commit, a.sha256))
-    print(json.dumps({"commit": a.commit, "files": len(result["files"]),
-                      "registries": len(result["registries"]), "action": a.action}, sort_keys=True))
+    if a.action == "build":
+        result = build(Path.cwd(), a.output, a.commit)
+    elif a.action == "build-pr":
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+        result = build_pr(Path.cwd(), a.output, a.core_manifest, event_name=os.environ["GITHUB_EVENT_NAME"],
+                          event=event, repository=os.environ["GITHUB_REPOSITORY"],
+                          merge_sha=os.environ["GITHUB_SHA"], run_id=int(os.environ["GITHUB_RUN_ID"]))
+    elif a.action == "stage":
+        result = stage(a.package, a.verified_root, a.commit, a.sha256)
+    else:
+        result = stage_pr(a.package, a.verified_root, a.commit, a.sha256, core_manifest=a.core_manifest,
+                          number=a.pr_number, base=a.base, merge=a.merge, run_id=a.run_id)
+    print(json.dumps({"action": a.action, "commit": result["playbook_commit"],
+                      "files": len(result["files"]), "registries": len(result["registries"])}, sort_keys=True))
 
 
 if __name__ == "__main__":
