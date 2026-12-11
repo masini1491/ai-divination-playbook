@@ -43,6 +43,7 @@ PROJECT_PATHS=(
  "tools/astrology_aspect_projection.py",
  "tools/astrology_pattern_topology.py",
  "tools/astrology_special_pattern_projection.py",
+ "tools/astrology_natal_chart.py",
 )
 DEPENDENCY_SHA256={
  "astronomy/__init__.py":"bd11c0176cd4546161a01d3665808cf92614cce7953a169b023b5760f0260203",

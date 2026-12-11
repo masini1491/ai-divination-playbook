@@ -122,6 +122,8 @@ explicit Astrology natal/transit request
 
 Cache directory存在只代表 reuse candidate，不是 verified cache。Reuse前只驗證本次 execution correctness 真正需要的最低充分 identity：repository、materialized source revision、bundle/archive identity、所有 required source-file identities、pinned dependency identity，以及目前 executability。
 
+只在本次符合 [本命預設出圖](ASTROLOGY_NATAL.md#9-排本命盤的預設出圖) 時，把 `tools/astrology_natal_chart.py` 納入 required source-file identities。Renderer 與現有 Fact Gate 同版攜於 core bundle；舊 cache 只有 renderer 不足時，不影響已驗證的純排盤能力，按本節既有 direct／artifact／bundle 路徑補足出圖所需 bytes。找不到已驗證 renderer 時保留文字結果。
+
 Current `main` 前進本身 **不等於 cache automatically invalid**。有 freshness trigger 時，先比較 materially relevant owned source identities；若 bounded evidence 證明 materialized bytes / dependency identity仍一致，直接 reuse，並把新的 HEAD只記成 currentness / last-checked evidence。不得把較新的 repository HEAD 回填成既有 local bytes 的 `materialized_source_commit` 或其他 historical provenance。
 
 Identity不足、material source changed、dependency impact unresolved、compare coverage不足或 executability probe失敗時，才把 cache視為 MISS / invalid並進入 Host Capability Gate。
