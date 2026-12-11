@@ -237,6 +237,7 @@ def build_extended_object_rows(
         "dataset_id":DATASET_ID,
         "dataset_sha256":DATASET_SHA256,
         "representation_id":REPRESENTATION_ID,
+        "exact_data_commit":EXACT_DATA_COMMIT,
         "requested_object_ids":list(object_ids),
         "source_provider":manifest["source"]["provider"],
         "source_signature":manifest["source"]["observed_signature"],

@@ -172,3 +172,32 @@ class NatalChartTests(unittest.TestCase):
             result = subprocess.run(cmd + ["--text-only"], capture_output=True, check=False)
             self.assertEqual((result.returncode, json.loads(result.stdout)["status"]), (0, "not_requested"))
             self.assertFalse(out.exists())
+
+class AngularHouseDisplayTests(unittest.TestCase):
+    @staticmethod
+    def _run(system):
+        return run_request({
+            "schema_name": "astrology_reading_request", "schema_version": "1.0.0",
+            "reading_mode": "natal", "subject_ref": "synthetic-angular-house",
+            "birth": {
+                "birth_time_certainty": "exact", "local_datetime": "1992-04-15T01:00:00",
+                "house_system": system,
+                "location": {"coordinates": {
+                    "latitude": 25.04, "longitude": 121.56, "timezone_name": "Asia/Taipei",
+                }},
+            },
+        })
+
+    def test_placidus_cusps_vs_whole_sign_placements(self):
+        for system, dsc, ic in (
+            ("Placidus", "第 7 宮宮頭", "第 4 宮宮頭"),
+            ("Whole Sign", "第 7 宮", "第 5 宮"),
+        ):
+            with self.subTest(system=system):
+                run = self._run(system)
+                before = copy.deepcopy(run)
+                detail = ET.fromstring(render_chart(run, intent="chart")[1])
+                labels = [n.text for n in detail.findall(SVG + "text")]
+                self.assertEqual(labels[labels.index("下降") + 3], dsc)
+                self.assertEqual(labels[labels.index("天底") + 3], ic)
+                self.assertEqual(run, before)

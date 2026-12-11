@@ -19,6 +19,7 @@ from tools.astrology_extended_ephemeris import (
     ExtendedEphemerisError,
     build_extended_object_rows,
 )
+from tools.astrology_natal_points import POLICIES as NATAL_POINT_POLICIES, build_natal_points
 from tools.astrology_runtime import MAJOR_ASPECT_ORBS, gate_bundle
 REQUEST_SCHEMA_NAME = "astrology_reading_request"
 REQUEST_SCHEMA_VERSION = "1.0.0"
@@ -362,7 +363,7 @@ def normalize_request(data: Any) -> dict[str, Any]:
     root = _object(data, "$")
     _exact_keys(
         root,
-        allowed={"schema_name", "schema_version", "reading_mode", "subject_ref", "birth", "transit", "extended_objects", "semantic_profile"},
+        allowed={"schema_name", "schema_version", "reading_mode", "subject_ref", "birth", "transit", "extended_objects", "natal_points", "semantic_profile"},
         required={"schema_name", "schema_version", "reading_mode", "subject_ref", "birth"},
         path="$",
     )
@@ -469,6 +470,13 @@ def normalize_request(data: Any) -> dict[str, Any]:
         if certainty == "unknown":
             raise OrchestrationInputError("$.extended_objects requires exact or approximate birth time")
         normalized["extended_objects"] = extended_objects
+    if "natal_points" in root:
+        points = _unique_strings(root["natal_points"], "$.natal_points")
+        if not points or any(point not in NATAL_POINT_POLICIES for point in points):
+            raise OrchestrationInputError("$.natal_points contains unsupported object(s)")
+        if reading_mode != "natal" or certainty not in ("exact", "approximate"):
+            raise OrchestrationInputError("$.natal_points requires an exact or approximate natal birth time")
+        normalized["natal_points"] = points
     if reading_mode == "transit":
         normalized["transit"] = _normalize_transit(root["transit"])
         if normalized["transit"]["include_house_ingresses"] and certainty != "exact":
@@ -675,6 +683,12 @@ def run_request(
         )
         natal_bundle["facts"]["objects"].extend(extended_rows)
         natal_bundle["provider"]["extended_ephemeris"] = extended_provider
+    if normalized.get("natal_points"):
+        point_rows, point_provenance = build_natal_points(
+            normalized["natal_points"], natal_bundle["provider"], natal_bundle["facts"]["houses"],
+        )
+        natal_bundle["facts"]["objects"].extend(point_rows)
+        natal_bundle["provider"]["natal_points"] = point_provenance
     natal_gate = _admit_bundle(natal_bundle, "natal")
 
     transit_bundle: dict[str, Any] | None = None

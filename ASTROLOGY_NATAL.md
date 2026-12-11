@@ -18,7 +18,7 @@ Raw birth data 的 calculation 由 `tools/astrology_provider.py` 執行；若只
 - `admissions/astrology/ASTROLOGY_PROVIDER_ADMISSION_V1.json`
 - `admissions/astrology/ASTROLOGY_PLACE_RESOLVER_ADMISSION_V1.json`
 
-為 machine truth。不得在本檔或模型中另造 calculation rule。 [排／畫本命盤：預設雙圖](ASTROLOGY_MATERIALIZATION.md#9-natal-chart-delivery)。
+為 machine truth。不得在本檔或模型中另造 calculation rule。 [本命出圖／加點](ASTROLOGY_MATERIALIZATION.md#9-natal-chart-delivery)。
 
 Unknown birth time 不得以 local noon 等 placeholder 冒充 exact chart。Production provider 可走 machine-admitted 的 invariant-only path：以本地出生日期 + IANA timezone 建立完整 local-date window，只輸出整個 window 都能 deterministic 保持的 tropical planet/luminary sign facts；不輸出 exact longitude degree、Asc/MC、houses 或 natal aspects。若只有 country-level location，只有在 admitted offline resolver 能唯一解析 IANA timezone 時才可使用；多時區國家 fail closed。
 
