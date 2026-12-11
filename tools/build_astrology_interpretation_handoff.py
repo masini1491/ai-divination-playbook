@@ -1,0 +1,209 @@
+#!/usr/bin/env python3
+"""Build or stage an exact-commit companion to the verified Astrology core."""
+
+import argparse
+import hashlib
+from io import BytesIO
+import json
+from pathlib import Path, PurePosixPath
+import re
+import stat
+import subprocess
+from zipfile import ZipFile
+
+REPO = "masini1491/ai-divination-playbook"
+AUTHORITY = "workflow-interpretation-handoff-metadata-only"
+MANIFEST = "INTERPRETATION_HANDOFF_MANIFEST.json"
+CORE_MARKER = "core_bundle_verification.json"
+RECEIPT = "interpretation_handoff_verification.json"
+BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
+ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
+TOOLS = {
+    "tools/astrology_reading_pipeline.py",
+    "tools/astrology_typed_reading_pipeline.py",
+    "tools/astrology_evidence_selector.py",
+    "tools/astrology_interpretation_handoff.py",
+    "tools/astrology_output_guard.py",
+}
+REGISTRY = re.compile(r"references/astrology/[a-z0-9_]+_claim_family_registry\.json")
+MAX_BYTES = 1_048_576
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def identity(data):
+    return {
+        "byte_size": len(data),
+        "sha256": sha(data),
+        "git_blob_sha": hashlib.sha1(f"blob {len(data)}\0".encode("ascii") + data).hexdigest(),
+    }
+
+
+def require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def admitted_ids(admission):
+    require(admission.get("status") == "PRODUCTION_ADMITTED", "production admission required")
+    ids = admission.get("admitted_research_registries")
+    require(isinstance(ids, list) and ids and all(isinstance(i, str) and i for i in ids)
+            and len(set(ids)) == len(ids), "invalid admitted registry ids")
+    return set(ids)
+
+
+def registry_selection(paths, read, ids):
+    selected = {}
+    for path in sorted(paths):
+        require(REGISTRY.fullmatch(path), f"not a claim-family registry: {path}")
+        row = json.loads(read(path))
+        record = row.get("record_id")
+        if record not in ids or row.get("schema_name") != "interpretation_claim_registry":
+            continue
+        require(record not in selected, f"duplicate admitted registry: {record}")
+        selected[record] = path
+    require(set(selected) == ids, "missing admitted interpretation registry")
+    return selected
+
+
+def git(root, *args):
+    return subprocess.run(["git", *args], cwd=root, check=True, capture_output=True).stdout
+
+
+def build(root, output, commit):
+    require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
+    require(git(root, "rev-parse", "HEAD").decode().strip() == commit, "checkout commit mismatch")
+    entries = {}
+    for entry in git(root, "ls-tree", "-rz", commit, "--", "tools", "references/astrology",
+                     BUNDLE, ADMISSION).split(b"\0"):
+        if not entry:
+            continue
+        header, path = entry.split(b"\t", 1)
+        mode, kind, blob = header.decode("ascii").split()
+        entries[path.decode("utf-8")] = (mode, kind, blob)
+
+    def read(path):
+        entry = entries.get(path)
+        require(entry is not None and entry[:2] == ("100644", "blob"), f"not a tracked regular file: {path}")
+        data = git(root, "cat-file", "blob", entry[2])
+        require(len(data) <= MAX_BYTES and identity(data)["git_blob_sha"] == entry[2], f"Git identity mismatch: {path}")
+        return data
+
+    admit = read(ADMISSION)
+    ids = admitted_ids(json.loads(admit))
+    selected = registry_selection((p for p in entries if REGISTRY.fullmatch(p)), read, ids)
+    payload = {p: read(p) for p in sorted(TOOLS | set(selected.values()))}
+    require(sum(map(len, payload.values())) <= MAX_BYTES, "interpretation transport size cap exceeded")
+    core = json.loads(read(BUNDLE))
+    require(core.get("source_repository") == REPO
+            and core.get("authority") == "derived-transport-cache-only", "unexpected core authority")
+    require(not payload.keys() & {row["path"] for row in core["source_files"]}, "core and companion overlap")
+    meta = {
+        "schema_version": 1,
+        "authority": AUTHORITY,
+        "source_repository": REPO,
+        "playbook_commit": commit,
+        "core_archive_sha256": core["archive"]["sha256"],
+        "production_admission_sha256": sha(admit),
+        "registries": selected,
+        "files": {p: identity(data) for p, data in payload.items()},
+    }
+    output.mkdir(parents=True, exist_ok=False)
+    for path, data in payload.items():
+        dst = output / path
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(data)
+    (output / MANIFEST).write_text(json.dumps(meta, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return meta
+
+
+def checked_path(root, path):
+    rel = PurePosixPath(path)
+    require(not rel.is_absolute() and ".." not in rel.parts and str(rel) == path
+            and "\\" not in path and ":" not in path, "unsafe relative path")
+    item = root
+    for part in rel.parts:
+        item = item / part
+        require(not item.is_symlink(), f"symlink under verified root: {path}")
+    return item
+
+
+def stage(package, root, commit, expected_digest):
+    require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
+    require(re.fullmatch(r"[0-9a-f]{64}", expected_digest), "expected artifact SHA-256 required")
+    require(package.stat().st_size <= MAX_BYTES, "artifact exceeds size cap")
+    archive = package.read_bytes()
+    require(len(archive) <= MAX_BYTES and sha(archive) == expected_digest, "downloaded artifact digest mismatch")
+    require(root.is_dir() and not root.is_symlink(), "verified core directory required")
+    core = json.loads(checked_path(root, CORE_MARKER).read_bytes())
+    require(core.get("verified") is True and core.get("repository") == REPO
+            and core.get("playbook_commit") == commit, "core marker repository or commit mismatch")
+    admit = checked_path(root, ADMISSION).read_bytes()
+    ids = admitted_ids(json.loads(admit))
+    core_paths = [row["path"] for row in core["files"]]
+    require(ADMISSION in core_paths and len(core_paths) == len(set(core_paths)),
+            "invalid verified core file inventory")
+    for row in core["files"]:
+        data = checked_path(root, row["path"]).read_bytes()
+        found = identity(data)
+        require(found["sha256"] == row["sha256"] and found["git_blob_sha"] == row["git_blob_sha"],
+                f"core read-back mismatch: {row['path']}")
+    with ZipFile(BytesIO(archive)) as z:
+        infos = z.infolist()
+        names = {i.filename for i in infos}
+        require(len(names) == len(infos) and MANIFEST in names
+                and sum(i.file_size for i in infos) <= MAX_BYTES
+                and all(not i.is_dir() and not stat.S_ISLNK(i.external_attr >> 16) for i in infos),
+                "invalid archive members")
+        meta = json.loads(z.read(MANIFEST))
+        require(meta.get("schema_version") == 1 and meta.get("authority") == AUTHORITY
+                and meta.get("source_repository") == REPO and meta.get("playbook_commit") == commit
+                and meta.get("core_archive_sha256") == core["archive_sha256"]
+                and meta.get("production_admission_sha256") == sha(admit),
+                "companion does not match verified core and commit")
+        files = meta["files"]
+        require(names == set(files) | {MANIFEST} and TOOLS <= set(files), "unexpected or missing payload files")
+        registries = set(files) - TOOLS
+        require(meta["registries"] == registry_selection(registries, z.read, ids)
+                and set(meta["registries"].values()) == registries, "unexpected or missing registry")
+        payload = {p: z.read(p) for p in files}
+    destinations = {p: checked_path(root, p) for p in payload}
+    receipt = checked_path(root, RECEIPT)
+    require(not receipt.exists() and not any(dst.exists() for dst in destinations.values()),
+            "fresh verified root required; no overwrite")
+    for p, b in payload.items():
+        require(identity(b) == files[p], f"companion file digest mismatch: {p}")
+    for p, dst in destinations.items():
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        with dst.open("xb") as f:
+            f.write(payload[p])
+        require(identity(dst.read_bytes()) == files[p], f"companion read-back mismatch: {p}")
+    result = {**meta, "verified": True, "artifact_sha256": expected_digest}
+    with receipt.open("x", encoding="utf-8") as f:
+        json.dump(result, f, indent=2, sort_keys=True)
+        f.write("\n")
+    return result
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    b = sub.add_parser("build")
+    b.add_argument("output", type=Path)
+    b.add_argument("--commit", required=True)
+    s = sub.add_parser("stage")
+    s.add_argument("package", type=Path)
+    s.add_argument("verified_root", type=Path)
+    s.add_argument("--commit", required=True)
+    s.add_argument("--sha256", required=True)
+    a = parser.parse_args()
+    result = (build(Path.cwd(), a.output, a.commit) if a.action == "build"
+              else stage(a.package, a.verified_root, a.commit, a.sha256))
+    print(json.dumps({"commit": a.commit, "files": len(result["files"]),
+                      "registries": len(result["registries"]), "action": a.action}, sort_keys=True))
+
+
+if __name__ == "__main__":
+    main()

@@ -60,7 +60,7 @@ Canonical runtime gate：`tools/astrology_runtime.py`。Fact Bundle / runtime sc
 
 Provider selection依 `ASTROLOGY_PROVIDER_ROUTING_V1.json`：ChatGPT known-time natal 在 location完成後 probe host PySwissEph API；PASS → `swiss-host-natal-v1`，否則 Astronomy Engine。Provider/API identity ≠ data backend；actual `retflag` authoritative。只有 `SWIEPH_ONLY` 可稱 Swiss Ephemeris data；MOSEPH/MIXED 必須明示。所有 provider輸出 `astrology_fact_bundle@1.0.0`。
 
-Portable Astronomy runtime MISS → `ASTROLOGY_MATERIALIZATION.md` verified cache reuse / Host Capability Gate，禁止 full-bundle-first；Core materialization 涵蓋 explicit coordinates + IANA timezone 與未知時刻本命的國別時區索引，不含完整 locality resolver。
+Portable runtime MISS／解讀缺檔 → `ASTROLOGY_MATERIALIZATION.md`（解讀 §10）；verified cache reuse / Host Capability Gate，禁止 full-bundle-first。Core 含經緯度＋IANA 時區與未知時刻本命的國別時區索引，不含完整 locality resolver。
 
 ## 3. Mode Owners
 
