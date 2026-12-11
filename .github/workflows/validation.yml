@@ -154,6 +154,21 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Prepare same-repository PR Astrology interpretation test handoff
+        if: steps.astrology-pr-handoff.outputs.package_ready == 'true'
+        run: >-
+          python tools/build_astrology_interpretation_handoff.py build-pr handoff/astrology-pr-interpretation
+          --core-manifest handoff/astrology-pr-core/HANDOFF_MANIFEST.json
+
+      - name: Upload short-lived PR Astrology interpretation test handoff
+        if: steps.astrology-pr-handoff.outputs.package_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrology-interpretation-pr-handoff-${{ steps.astrology-pr-handoff.outputs.playbook_commit }}
+          path: handoff/astrology-pr-interpretation/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Prepare exact-commit Zi Wei deterministic handoff artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
