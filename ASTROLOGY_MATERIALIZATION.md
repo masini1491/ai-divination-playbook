@@ -2,7 +2,7 @@
 
 Status: **TASK-SPECIFIC CANONICAL CONTRACT**
 
-本檔只在 explicit Astrology production 已命中 `ASTROLOGY.md`，且 local runtime 缺少所選路徑需要的 verified Astrology core tools、provider routing 依賴或 portable `astronomy` 時載入。本檔擁有 deterministic core 的 materialization，不取得 provider-preference、method routing、interpretation、claim admission、place-resolution 或 research authority。
+本檔 §1–8 只在 explicit Astrology production 已命中 `ASTROLOGY.md`，且 local runtime 缺少所選路徑需要的 verified Astrology core tools、provider routing 依賴或 portable `astronomy` 時載入。本檔擁有 deterministic core 的 materialization 與 §9 本命出圖交付，不取得 provider-preference、method routing、interpretation、claim admission、place-resolution 或 research authority。
 
 ## 1. Canonical authority
 
@@ -122,7 +122,7 @@ explicit Astrology natal/transit request
 
 Cache directory存在只代表 reuse candidate，不是 verified cache。Reuse前只驗證本次 execution correctness 真正需要的最低充分 identity：repository、materialized source revision、bundle/archive identity、所有 required source-file identities、pinned dependency identity，以及目前 executability。
 
-只在本次符合 [本命預設出圖](ASTROLOGY_NATAL.md#9-排本命盤的預設出圖) 時，把 `tools/astrology_natal_chart.py` 納入 required source-file identities。Renderer 與現有 Fact Gate 同版攜於 core bundle；舊 cache 只有 renderer 不足時，不影響已驗證的純排盤能力，按本節既有 direct／artifact／bundle 路徑補足出圖所需 bytes。找不到已驗證 renderer 時保留文字結果。
+只在本次符合 [本命預設出圖](#9-natal-chart-delivery) 時，把 `tools/astrology_natal_chart.py` 納入 required source-file identities。Renderer 與現有 Fact Gate 同版攜於 core bundle；舊 cache 只有 renderer 不足時，不影響已驗證的純排盤能力，按本節既有 direct／artifact／bundle 路徑補足出圖所需 bytes。找不到已驗證 renderer 時保留文字結果。
 
 Current `main` 前進本身 **不等於 cache automatically invalid**。有 freshness trigger 時，先比較 materially relevant owned source identities；若 bounded evidence 證明 materialized bytes / dependency identity仍一致，直接 reuse，並把新的 HEAD只記成 currentness / last-checked evidence。不得把較新的 repository HEAD 回填成既有 local bytes 的 `materialized_source_commit` 或其他 historical provenance。
 
@@ -226,3 +226,10 @@ ASTROLOGY.md → interpretation / output governance
 ```
 
 核心原則：**local package miss ≠ Astrology unavailable；core calculation與place resolution分層，只materialize本題真正需要的 deterministic workload。**
+
+## 9. Natal Chart Delivery
+
+- 使用者要求「排本命盤」或「畫星盤」時，若本次為本命模式、出生時間為 exact／approximate，且核准 provider 的同次 run 已通過 Fact Gate、有十二宮宮頭與四軸，預設交付兩個可開啟／下載的 SVG 附件：**星盤總覽**（圓盤、上升／太陽／月亮）和 **詳細參數**（已准入的天體與四軸、十二宮宮頭及主要相位）。不需要使用者另外說「附圖」。保留原宮位制度；估計時刻必須標示，不把版型當成排盤精度保證。
+- 只問個別項目／解讀，或指定不附圖、純文字時，不觸發。未知出生時間、不完整的盤或僅有 `user_asserted` 資料不得出完整盤；文字只列原本可用的事實。不為出圖重算已准入的資料，也不補造缺失事實。
+- 使用同版驗證過的 `tools/astrology_natal_chart.py`（按 §4 驗證同版執行包或可重用 cache）。將本次 `tools/astrology_orchestrator.py` 的原始 JSON run 保存於本聊天室隔離暫存，不由模型重抄或拼接；以 `python -B tools/astrology_natal_chart.py <原始run.json> <新的輸出目錄> --intent chart` 產生兩檔（明確「畫星盤」可用 `--intent draw`）。畫圖只讀已准入事實，不引入新算法、解讀或外部排盤服務。
+- 確認程式實際產生且可讀回兩檔，再附於本聊天室。程式回傳 `rendered` 只代表產檔，只有使用者實際收到可開啟的附件才算交付。不把 SVG 原碼、助理宣稱或手繪圖冒充成品。無法驗證渲染器、產檔或附檔時，照實指出第一個阻礙，保留已驗證文字結果，不把排盤事實降級成未執行。不得因此送出私人出生資料、寫入 Repo、Vault 或 Reading Record。

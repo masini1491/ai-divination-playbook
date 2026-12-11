@@ -18,7 +18,7 @@ Raw birth data 的 calculation 由 `tools/astrology_provider.py` 執行；若只
 - `admissions/astrology/ASTROLOGY_PROVIDER_ADMISSION_V1.json`
 - `admissions/astrology/ASTROLOGY_PLACE_RESOLVER_ADMISSION_V1.json`
 
-為 machine truth。不得在本檔或模型中另造 calculation rule。
+為 machine truth。不得在本檔或模型中另造 calculation rule。 [排／畫本命盤：預設雙圖](ASTROLOGY_MATERIALIZATION.md#9-natal-chart-delivery)。
 
 Unknown birth time 不得以 local noon 等 placeholder 冒充 exact chart。Production provider 可走 machine-admitted 的 invariant-only path：以本地出生日期 + IANA timezone 建立完整 local-date window，只輸出整個 window 都能 deterministic 保持的 tropical planet/luminary sign facts；不輸出 exact longitude degree、Asc/MC、houses 或 natal aspects。若只有 country-level location，只有在 admitted offline resolver 能唯一解析 IANA timezone 時才可使用；多時區國家 fail closed。
 
@@ -185,10 +185,3 @@ The natal provider's default aspect graph remains `aspect-participants-core-bodi
 
 Extended objects 不加入 default natal aspect graph；若未來要參與 aspect，仍須另外 explicit participant / aspect / orb policy admission。Unknown birth time 與 transit extended-object path目前都不 admission。
 
-
-## 9. 排本命盤的預設出圖
-
-- 使用者要求「排本命盤」或「畫星盤」時，若本次為本命模式、出生時間為 exact／approximate，且核准 provider 的同次 run 已通過 Fact Gate、有十二宮宮頭與四軸，預設交付兩個可開啟／下載的 SVG 附件：**星盤總覽**（圓盤、上升／太陽／月亮）和 **詳細參數**（已准入的天體與四軸、十二宮宮頭及主要相位）。不需要使用者另外說「附圖」。保留原宮位制度；估計時刻必須標示，不把版型當成排盤精度保證。
-- 只問個別項目／解讀，或指定不附圖、純文字時，不觸發。未知出生時間、不完整的盤或僅有 `user_asserted` 資料不得出完整盤；文字只列原本可用的事實。不為出圖重算已准入的資料，也不補造缺失事實。
-- 使用同版驗證過的 `tools/astrology_natal_chart.py`（載入／驗證同 [占星執行包](ASTROLOGY_MATERIALIZATION.md)）。將本次 `tools/astrology_orchestrator.py` 的原始 JSON run 保存於本聊天室隔離暫存，不由模型重抄或拼接；以 `python -B tools/astrology_natal_chart.py <原始run.json> <新的輸出目錄> --intent chart` 產生兩檔（明確「畫星盤」可用 `--intent draw`）。畫圖只讀已准入事實，不引入新算法、解讀或外部排盤服務。
-- 確認程式實際產生且可讀回兩檔，再附於本聊天室。程式回傳 `rendered` 只代表產檔，只有使用者實際收到可開啟的附件才算交付。不把 SVG 原碼、助理宣稱或手繪圖冒充成品。無法驗證渲染器、產檔或附檔時，照實指出第一個阻礙，保留已驗證文字結果，不把排盤事實降級成未執行。不得因此送出私人出生資料、寫入 Repo、Vault 或 Reading Record。
