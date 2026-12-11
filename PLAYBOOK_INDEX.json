@@ -691,7 +691,8 @@
       "owner": "ASTROLOGY_NATAL.md",
       "parent": "method.astrology",
       "kind": "contract",
-      "reading_mode": "natal"
+      "reading_mode": "natal",
+      "chart_renderer": "tools/astrology_natal_chart.py"
     },
     {
       "id": "method.astrology.transit",
