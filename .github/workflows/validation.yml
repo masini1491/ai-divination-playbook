@@ -124,6 +124,23 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+      - name: Prepare same-repository PR Astrology test handoff
+        id: astrology-pr-handoff
+        if: >-
+          github.event_name == 'pull_request' &&
+          github.event.pull_request.head.repo.full_name == github.repository &&
+          github.event.pull_request.base.ref == 'main'
+        run: python tools/build_astrology_pr_handoff.py handoff/astrology-pr-core
+
+      - name: Upload short-lived PR Astrology test handoff
+        if: steps.astrology-pr-handoff.outputs.package_ready == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: astrology-core-pr-handoff-${{ steps.astrology-pr-handoff.outputs.playbook_commit }}
+          path: handoff/astrology-pr-core/
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Prepare exact-commit Zi Wei deterministic handoff artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |

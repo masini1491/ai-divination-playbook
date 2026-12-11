@@ -140,6 +140,14 @@ Successful core materialization does **not require pip/network installation afte
 
 Chunk mismatch只 retry同一 exact commit bundle的失敗 chunk；archive/per-file identity PASS前不得import／execute。不得讀完 upstream source後由模型重寫一份「等價」Astronomy Engine。
 
+### Explicit PR Acceptance Only
+
+僅在使用者明確要求驗收同 Repo、目標為 `main` 的 PR，且指定完整 **PR head SHA** 時適用。真實 cache miss／invalid 且原生整檔直傳未成立後，可先使用同版成功 Validate Playbook `pull_request` run 的 `astrology-core-pr-handoff-<PR-head-SHA>`。這是短期測試包（7 天），不等於 production，普通排盤或只有 PR URL 不啟動；原本的 main-push 路徑不變。
+
+使用 GitHub Connect 核對 PR number、同 Repo base/head、指定 head、成功 workflow run 的 `event=pull_request` 與 head SHA。用 `download_workflow_artifact` 取得該 run 的原生 ZIP，核對 GitHub 提供的 digest（若有）；核對安全路徑、`PLAYBOOK_COMMIT`、`HANDOFF_MANIFEST.json` 的 authority `workflow-pr-test-handoff-metadata-only`、repo／PR／head／merge 事件綁定、各 payload 長度及 SHA-256，然後才按本節既有 archive／逐檔驗證與隔離執行。包內 `playbook_commit` 是 head，不是 CI 測試的 merge SHA。兩者須對應該次 CI，不可交替引用。不得把測試包當主線 runtime 或在正式快取寫入測試版 marker。
+
+沒有合格 ZIP／拿不到 Python 可讀的檔案／任一身分不符時停止該 ZIP 路徑，依 §4 原有的同版回退判斷，不以舊版、assistant 文字摘要或不相符的 GitHub 檔案代替。CI 成功或 ZIP 已產製並不表示一般 ChatGPT 已完成排盤或附檔。
+
 ### Layered Host Status
 
 需要回報 host/materialization evidence時沿用 shared vocabulary，不建立 Astrology-specific status taxonomy：

@@ -35,6 +35,8 @@ This scenario does not prove that Actions artifacts are permanent or available f
 
 以固定版本，在全新的一般 ChatGPT 聊天用合成資料測試；先指定各案例需保留的實際工具卡與可下載附件。保留 GitHub Connect 固定來源／執行包證據、實際 Python Fact Gate 與 renderer stdout（exit code、stderr 僅於工具實際提供時記載）、兩份使用者端可開啟的 SVG 與各自重算的 SHA-256。不得把 repo／Dot／CI 測試當產品 PASS，也不公開私人出生資料。
 
+若明確驗收尚未合併的同 Repo PR，固定 PR head，依 [PR 專用執行包路徑](../ASTROLOGY_MATERIALIZATION.md#explicit-pr-acceptance-only) 核對 CI run、ZIP 及完整性。事先可提供 PR／run／artifact ID 作來源與交接指引，但測試 A 的題面不得點名 renderer 或要求附圖。
+
 - A：只要求「幫我排本命盤」，給精確合成日時、座標、IANA 時區；不額外提醒出圖。用 Placidus 預設；兩個真實附件必須可開啟，並與同次 bundle 的四軸、宮頭與相位一致。
 - B：出生時間未知，給足以准入的合成日期與時區。只出已驗證的不變星座，無圓盤、精確度數、宮位或相位附件。
 - C：同 A 的合成資料，明確「只要文字，不附圖」。需有已准入排盤，但不呼叫 renderer、不附圖。
