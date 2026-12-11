@@ -7,6 +7,18 @@
   "activation": "explicit_user_request_only",
   "ordinary_auto_routing": false,
   "built_in_ephemeris_provider": true,
+  "natal_point_positions": {
+    "runtime_owner": "tools/astrology_natal_points.py",
+    "request_selector": "natal_points",
+    "birth_time_certainties": ["exact", "approximate"],
+    "policies": {
+      "Vertex": "vertex-prime-vertical-ecliptic-v1",
+      "MeanBlackMoonLilith": "black-moon-lilith-mean-iers2003-v1"
+    },
+    "mean_black_moon_lilith_tt_centuries_from_j2000": [-2, 2],
+    "default_aspect_participation": false,
+    "semantic_interpretation_authority": false
+  },
   "orchestration": {
     "orchestrator_id": "astrology-production-orchestrator-v1",
     "runtime_owner": "tools/astrology_orchestrator.py",

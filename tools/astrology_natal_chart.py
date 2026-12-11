@@ -10,18 +10,20 @@ import math
 from pathlib import Path
 
 try:
+    from .astrology_natal_points import NatalPointError, house_for
     from .astrology_runtime import gate_bundle
 except ImportError:  # direct script invocation
+    from astrology_natal_points import NatalPointError, house_for
     from astrology_runtime import gate_bundle
 
 
 SIGNS = "牡羊 金牛 雙子 巨蟹 獅子 處女 天秤 天蠍 射手 摩羯 水瓶 雙魚".split()
 LABELS = dict(zip(
-    "Sun Moon Mercury Venus Mars Jupiter Saturn Uranus Neptune Pluto NorthNode SouthNode PartOfFortune Ascendant Midheaven Descendant ImumCoeli Chiron Ceres Pallas Juno Vesta".split(),
-    "太陽 月亮 水星 金星 火星 木星 土星 天王星 海王星 冥王星 北交點 南交點 福點 上升 天頂 下降 天底 凱龍星 穀神星 智神星 婚神星 灶神星".split(),
+    "Sun Moon Mercury Venus Mars Jupiter Saturn Uranus Neptune Pluto NorthNode SouthNode PartOfFortune Ascendant Midheaven Descendant ImumCoeli Chiron Ceres Pallas Juno Vesta Vertex MeanBlackMoonLilith".split(),
+    "太陽 月亮 水星 金星 火星 木星 土星 天王星 海王星 冥王星 北交點 南交點 福點 上升 天頂 下降 天底 凱龍星 穀神星 智神星 婚神星 灶神星 宿命點 平均黑月莉莉絲".split(),
     strict=True,
 ))
-SHORT = dict(zip(LABELS, "日 月 水 金 火 木 土 天 海 冥 北 南 福 ASC MC DSC IC 凱 穀 智 婚 灶".split(), strict=True))
+SHORT = dict(zip(LABELS, "日 月 水 金 火 木 土 天 海 冥 北 南 福 ASC MC DSC IC 凱 穀 智 婚 灶 宿 莉".split(), strict=True))
 AXES = {"Ascendant", "Midheaven", "Descendant", "ImumCoeli"}
 ASPECTS = {
     "conjunction": ("合相", "#82603b", "none"),
@@ -80,6 +82,11 @@ def _admitted_view(run):
     if run.get("status") != "admitted" or gate["status"] != "admitted" or gates.get("natal") != gate:
         raise ChartRefusal("FACT_GATE_NOT_ADMITTED")
 
+    provider = bundle.get("provider")
+    point_provenance = provider.get("natal_points", {}) if isinstance(provider, dict) else {}
+    emitted_points = point_provenance.get("requested_object_ids", [])
+    if request.get("natal_points", []) != emitted_points:
+        raise ChartRefusal("NATAL_POINT_REQUEST_MISMATCH")
     config, facts = bundle["configuration"], bundle["facts"]
     house_system = config.get("house_system")
     objects, houses, aspects = (facts[k] for k in ("objects", "houses", "aspects"))
@@ -222,10 +229,28 @@ def _table(svg, y, title, labels, xs, rows):
         svg.append(_text(32, y + 69, "本次未有符合准入條件的相位", 11, color=MUTED))
     for i, row in enumerate(rows):
         for j, (x, value) in enumerate(zip(xs, row, strict=True)):
-            svg.append(_text(x, y + 69 + i * 24, value, 11, 600 if j == 0 else 500))
+            size = 9.5 if value == LABELS["MeanBlackMoonLilith"] else 11
+            svg.append(_text(x, y + 69 + i * 24, value, size, 600 if j == 0 else 500))
         if i < len(rows) - 1:
             svg.append(_line((28, y + 76 + i * 24), (362, y + 76 + i * 24), "#e9e5da", 0.6))
     return y + height + 10
+
+
+def _house_label(object_id, row, system, houses, cusps):
+    angular_cusp = {"Descendant": 7, "ImumCoeli": 4}.get(object_id)
+    if angular_cusp is not None:
+        longitude = row["longitude_deg"]
+        if system == "Placidus":
+            delta = ((longitude - cusps[angular_cusp - 1] + 180) % 360) - 180
+            if abs(delta) > 1e-7:
+                raise ChartRefusal("ANGLE_CUSP_MISMATCH")
+            return f"第 {angular_cusp} 宮宮頭"
+        try:
+            return f"第 {house_for(longitude, houses)} 宮"
+        except NatalPointError as exc:
+            raise ChartRefusal("ANGLE_HOUSE_UNAVAILABLE") from exc
+    n = row.get("house_number")
+    return f"第 {n} 宮" if n is not None else "—"
 
 
 def render_chart(run, *, intent, text_only=False):
@@ -252,9 +277,9 @@ def render_chart(run, *, intent, text_only=False):
         if key in obj:
             row = obj[key]
             sign, degree = _placement(row, "longitude_deg")
-            h = row.get("house_number")
+            house_label = _house_label(key, row, system, houses, cusps)
             motion = {"direct": "順行", "retrograde": "逆行", "stationary": "停滯"}.get(row.get("motion"), "—")
-            placements.append((name, sign, degree, f"第 {h} 宮" if h is not None else "—", motion))
+            placements.append((name, sign, degree, house_label, motion))
     cusp_rows = [(f"第 {h['house_number']} 宮", *_placement(h, "cusp_longitude_deg")) for h in houses]
     aspect_rows = [
         (f"{LABELS[ref[a['left_ref']]['object_id']]}／{LABELS[ref[a['right_ref']]['object_id']]}",

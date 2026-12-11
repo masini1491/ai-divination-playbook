@@ -13,6 +13,11 @@ import math
 from pathlib import Path
 from typing import Any
 
+if __package__:
+    from .astrology_natal_points import validate_natal_points
+else:
+    from astrology_natal_points import validate_natal_points
+
 SCHEMA_NAME = "astrology_fact_bundle"
 SCHEMA_VERSION = "1.0.0"
 METHOD = "Astrology"
@@ -202,6 +207,8 @@ def validate_bundle(data: Any) -> list[dict[str, str]]:
                     object_or_house_ids.add(fact_id)
                 if collection_name == "objects":
                     object_rows_by_fact_id[fact_id] = row
+
+    errors.extend(validate_natal_points(data, objects, houses))
 
     extended_rows: list[tuple[int, dict[str, Any]]] = []
     for i, row in enumerate(objects):

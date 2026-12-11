@@ -394,6 +394,13 @@
         }
       ]
     },
+    "natal_points": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "description": "Explicit known-time natal point positions only; separate from extended ephemeris.",
+      "items": {"enum": ["Vertex", "MeanBlackMoonLilith"]}
+    },
     "extended_objects": {
       "type": "array",
       "minItems": 1,
@@ -518,8 +525,9 @@
     },
     {
       "if": {
-        "required": [
-          "extended_objects"
+        "anyOf": [
+          {"required": ["extended_objects"]},
+          {"required": ["natal_points"]}
         ]
       },
       "then": {
