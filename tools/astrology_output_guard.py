@@ -15,6 +15,10 @@ from __future__ import annotations
 
 import argparse
 import json
+
+# Kept local to the guard so its existing standalone CLI still needs only stdlib.
+MARS_TENTH_IDENTITY = ("mars-tenth-house-transit-research-v1", "claim:mars-tenth-house-professional-goal-reflection")
+MARS_TENTH_UNSUPPORTED = "mars_tenth_house_professional_reflection_unavailable"
 from pathlib import Path
 from typing import Any
 
@@ -298,6 +302,12 @@ def _validate_unit_refs(
             raise AstrologyOutputGuardError(
                 f"{path} cites claim with invalid fact applicability binding: {ref['registry_record_id']} / {ref['claim_id']}"
             )
+        if _claim_key(ref) == MARS_TENTH_IDENTITY:
+            expected = {_fact_key(link) for link in raw_links if isinstance(link, dict)
+                        and isinstance(link.get("fact_id"), str) and isinstance(link.get("bundle"), str)}
+            if (len(unit["claim_refs"]) != 1 or len(expected) != 2 or expected != unit_fact_keys
+                    or unit["text"] != claim.get("normalized_statement")):
+                raise AstrologyOutputGuardError(f"{path} must use the bounded Mars tenth-house reflection and both verified crossings")
         for raw in raw_links:
             if not isinstance(raw, dict):
                 raise AstrologyOutputGuardError(
@@ -331,6 +341,17 @@ def build_output(handoff: Any, draft: Any) -> dict[str, Any]:
 
     fact_index = _selected_fact_index(admitted_handoff)
     claim_index = _selected_claim_index(admitted_handoff)
+    if (MARS_TENTH_IDENTITY not in claim_index and any(
+            isinstance(row, dict) and row.get("factor") == MARS_TENTH_UNSUPPORTED
+            for row in admitted_handoff.get("unsupported_factors", []))):
+        # The caller first supplies a truthful fact-only draft plus an optional
+        # reflection evidence unit. Omit the latter; do not author replacement prose.
+        has_mars_claim = lambda unit: any(_claim_key(ref) == MARS_TENTH_IDENTITY for ref in unit["claim_refs"])
+        if has_mars_claim(normalized["conclusion"]):
+            raise AstrologyOutputGuardError("unavailable Mars tenth-house reflection requires a fact-only conclusion")
+        normalized["evidence"] = [unit for unit in normalized["evidence"] if not has_mars_claim(unit)]
+        if not normalized["evidence"]:
+            raise AstrologyOutputGuardError("unavailable Mars tenth-house reflection requires a fact-only evidence unit")
     _validate_unit_refs(
         normalized["conclusion"],
         path="$.conclusion",

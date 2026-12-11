@@ -81,7 +81,8 @@ Timing window是 symbolic / methodological interpretation window，不是現實�
 - transit-house **calculation** only admits exact-birth-time natal charts with all 12 admitted house cusps and bounded search windows; approximate/unknown birth time must fail closed；
 - transit-house deterministic calculation includes both bounded cusp-crossing search and explicit point-in-time `house_context`; both require exact birth time and all 12 admitted natal cusps；
 - point-in-time context must use explicit UTC `house_context_utc` inside the bounded request window; it is not inferred from an unrelated search endpoint；
-- transit-house semantic interpretation remains unsupported unless a separate source-backed claim family is admitted；
+- transit-house semantic interpretation stays unsupported outside a separately admitted source-backed claim. The explicit Mars tenth-house career-reflection exception requires one verified, direct 9→10→11 interval within one bounded search, exact birth time, Placidus and the verified portable natal/transit provider pair. Exact and Typed both bind the same two crossing facts; no meaning is inferred from a partial, retrograde or independently selected interval.
+- For this one claim, keep the conclusion and actual dates in fact-only units; a separate evidence unit may use the exact registry reflection plus its two fact refs. The guard omits that optional unit when the interval is unsupported; it does not author replacement prose or infer outcomes.
 - sidereal ingress、topocentric geometry等超出 admitted scope時不得模型補算；
 - user-supplied transit facts若未獨立驗證，要保留 `user_asserted` provenance；
 - deterministic event fact與 symbolic meaning必須分層表達。

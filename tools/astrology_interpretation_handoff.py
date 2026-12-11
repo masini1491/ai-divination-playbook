@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import json
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -28,6 +29,11 @@ READING_RUN_SCHEMA_NAME = "astrology_reading_run"
 READING_RUN_SCHEMA_VERSION = "1.0.0"
 REQUEST_SCHEMA_PATH = "ASTROLOGY_INTERPRETATION_REQUEST_V1.schema.json"
 PRODUCTION_MANIFEST_PATH = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
+
+MARS_TENTH_REGISTRY = "mars-tenth-house-transit-research-v1"
+MARS_TENTH_CLAIM = "claim:mars-tenth-house-professional-goal-reflection"
+MARS_TENTH_CLAIM_TYPE = "transit_house_professional_reflection"
+MARS_TENTH_UNSUPPORTED = "mars_tenth_house_professional_reflection_unavailable"
 
 
 class InterpretationHandoffError(ValueError):
@@ -373,6 +379,85 @@ def _admit_claim(
     }
 
 
+
+def _mars_tenth_window_verified(
+    run: dict[str, Any], refs: list[dict[str, str]]
+) -> bool:
+    """Admit one complete direct crossing from a single verified portable run."""
+    request = run.get("normalized_request")
+    if not isinstance(request, dict) or request.get("reading_mode") != "transit":
+        return False
+    birth = request.get("birth", {})
+    config = request.get("transit", {})
+    if (not isinstance(birth, dict) or birth.get("birth_time_certainty") != "exact"
+            or birth.get("house_system") != "Placidus"
+            or not isinstance(config, dict) or config.get("include_house_ingresses") is not True):
+        return False
+    subject = request.get("subject_ref")
+    if not isinstance(subject, str) or not subject:
+        return False
+    bundles = run["fact_bundles"]
+    gates = run["runtime_gates"]
+    natal, transit = (bundles.get(name, {}) for name in ("natal", "transit"))
+    for name, bundle in (("natal", natal), ("transit", transit)):
+        gate = gates.get(name, {})
+        if not isinstance(gate, dict):
+            return False
+        chart = bundle.get("configuration", {})
+        if (not isinstance(chart, dict) or chart.get("house_system") != "Placidus"
+                or bundle.get("birth_time_certainty") != "exact"
+                or gate.get("status") != "admitted" or gate.get("interpretation_allowed") is not True
+                or any(v.get("subject_ref") != subject or v.get("fact_source") != "approved_provider"
+                       or v.get("calculation_verification") != "verified_provider" for v in (bundle, gate))):
+            return False
+
+    def utc(value: Any) -> datetime:
+        if not isinstance(value, str):
+            raise ValueError("missing UTC timestamp")
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        if parsed.utcoffset() != timedelta(0):
+            raise ValueError("missing explicit UTC offset")
+        return parsed
+
+    try:
+        provider = transit["provider"]
+        if (natal["provider"].get("provider_id"), provider.get("provider_id"),
+                provider.get("natal_source_provider")) != (
+                "astronomy-engine-natal-v1", "astronomy-engine-transit-v1", "astronomy-engine-natal-v1"):
+            return False
+        if provider["event_families"].get("house_ingresses") is not True:
+            return False
+        lo, hi = utc(config.get("start_utc")), utc(config.get("end_utc"))
+        if not timedelta(0) < hi - lo <= timedelta(days=400) or (lo, hi) != (
+                utc(provider.get("search_start_utc")), utc(provider.get("search_end_utc"))):
+            return False
+        houses = natal["facts"]["houses"]
+        if len(houses) != 12 or {row["house_number"] for row in houses} != set(range(1, 13)):
+            return False
+        cusps = {row["house_number"]: row["cusp_longitude_deg"] for row in houses}
+        events = [e for e in transit["facts"]["events"]
+                  if e.get("event_kind") == "house_ingress" and e.get("moving_body") == "Mars"]
+        crossings = sorted([(utc(e["exact_time_utc"]), e) for e in events], key=lambda row: row[0])
+        if (len({when for when, _ in crossings}) != len(crossings)
+                or any(not lo <= when <= hi or row.get("house_system") != "Placidus" for when, row in crossings)):
+            return False
+        tenth = [(i, e) for i, (_, e) in enumerate(crossings) if 10 in (e.get("from_house"), e.get("to_house"))]
+        if len(tenth) != 2:
+            return False
+        (i, entry), (j, leave) = tenth
+        return (
+            j == i + 1
+            and (entry.get("from_house"), entry.get("to_house"), entry.get("motion_direction")) == (9, 10, "direct")
+            and (leave.get("from_house"), leave.get("to_house"), leave.get("motion_direction")) == (10, 11, "direct")
+            and (entry.get("cusp_house_number"), leave.get("cusp_house_number")) == (10, 11)
+            and (entry.get("cusp_longitude_deg"), leave.get("cusp_longitude_deg")) == (cusps[10], cusps[11])
+            and len(refs) == 2
+            and {_ref_key(ref) for ref in refs} == {("transit", entry["fact_id"]), ("transit", leave["fact_id"])}
+        )
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return False
+
+
 def build_handoff(run: Any, request: Any, *, repo_root: Path | None = None) -> dict[str, Any]:
     root = repo_root or _root_dir()
     admitted_run = _validate_run(run)
@@ -398,6 +483,10 @@ def build_handoff(run: Any, request: Any, *, repo_root: Path | None = None) -> d
     if not isinstance(source_policy, dict):
         raise InterpretationHandoffError("production source_policy is invalid")
 
+    # Reserved candidate reason comes only from the verified pair check below.
+    normalized["unsupported_factors"] = [
+        item for item in normalized["unsupported_factors"] if item["factor"] != MARS_TENTH_UNSUPPORTED
+    ]
     selected_claims: list[dict[str, Any]] = []
     used_conflicts: dict[str, dict[str, Any]] = {}
     disclosures: list[str] = []
@@ -429,6 +518,13 @@ def build_handoff(run: Any, request: Any, *, repo_root: Path | None = None) -> d
                     f"registry {registry_id} requires normalized semantic_profile={required_profile}"
                 )
         admitted_claim = _admit_claim(registry_entry, claim_request["claim_id"], source_policy)
+        if (registry_id, claim_request["claim_id"]) == (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM):
+            if not _mars_tenth_window_verified(admitted_run, claim_request["fact_refs"]):
+                normalized["unsupported_factors"].append({
+                    "factor": MARS_TENTH_UNSUPPORTED,
+                    "reason": "缺少同一已驗證的火星第十宮完整出入區間；只保留已選的事實。",
+                })
+                continue
         admitted_claim["fact_refs"] = claim_request["fact_refs"]
         selected_claims.append(admitted_claim)
         for caution in admitted_claim.get("cautions", []):
