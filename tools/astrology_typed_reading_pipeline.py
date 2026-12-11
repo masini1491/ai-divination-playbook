@@ -24,7 +24,7 @@ from tools.astrology_evidence_selector import (
 from tools.astrology_interpretation_handoff import InterpretationHandoffError, build_handoff
 from tools.astrology_orchestrator import OrchestrationInputError, run_request
 from tools.astrology_output_guard import AstrologyOutputGuardError, build_output
-from tools.astrology_place_resolver import PlaceResolutionError
+from tools.astrology_reading_pipeline import _loaded_place_resolution_errors
 from tools.astrology_provider import ProviderInputError
 from tools.astrology_transit_provider import TransitProviderInputError
 
@@ -57,7 +57,7 @@ def run_typed_pipeline(
         final_output = build_output(handoff, output_draft)
     except (
         OrchestrationInputError,
-        PlaceResolutionError,
+        *_loaded_place_resolution_errors(),
         ProviderInputError,
         TransitProviderInputError,
         AstrologyEvidenceSelectionError,

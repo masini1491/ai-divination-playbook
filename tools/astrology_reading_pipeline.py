@@ -13,13 +13,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
 from tools.astrology_interpretation_handoff import InterpretationHandoffError, build_handoff
 from tools.astrology_orchestrator import OrchestrationInputError, run_request
 from tools.astrology_output_guard import AstrologyOutputGuardError, build_output
-from tools.astrology_place_resolver import PlaceResolutionError
 from tools.astrology_provider import ProviderInputError
 from tools.astrology_transit_provider import TransitProviderInputError
 
@@ -31,6 +31,15 @@ PIPELINE_VERSION = "1.0.0"
 
 class AstrologyReadingPipelineError(ValueError):
     """A stage of the admitted Astrology reading pipeline rejected the request."""
+
+
+def _loaded_place_resolution_errors() -> tuple[type[Exception], ...]:
+    """Recognize resolver failures without importing the optional resolver."""
+    resolver = sys.modules.get("tools.astrology_place_resolver")
+    error_type = getattr(resolver, "PlaceResolutionError", None)
+    if isinstance(error_type, type) and issubclass(error_type, Exception):
+        return (error_type,)
+    return ()
 
 
 def run_pipeline(
@@ -46,7 +55,7 @@ def run_pipeline(
         final_output = build_output(handoff, output_draft)
     except (
         OrchestrationInputError,
-        PlaceResolutionError,
+        *_loaded_place_resolution_errors(),
         ProviderInputError,
         TransitProviderInputError,
         InterpretationHandoffError,
