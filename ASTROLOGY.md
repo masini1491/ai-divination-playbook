@@ -60,7 +60,7 @@ Canonical runtime gate：`tools/astrology_runtime.py`。Fact Bundle / runtime sc
 
 Provider selection依 `ASTROLOGY_PROVIDER_ROUTING_V1.json`：ChatGPT known-time natal 在 location完成後 probe host PySwissEph API；PASS → `swiss-host-natal-v1`，否則 Astronomy Engine。Provider/API identity ≠ data backend；actual `retflag` authoritative。只有 `SWIEPH_ONLY` 可稱 Swiss Ephemeris data；MOSEPH/MIXED 必須明示。所有 provider輸出 `astrology_fact_bundle@1.0.0`。
 
-Portable Astronomy runtime MISS → `ASTROLOGY_MATERIALIZATION.md` verified cache reuse / Host Capability Gate，禁止 full-bundle-first；Core materialization 涵蓋 explicit coordinates + IANA timezone 與未知時刻本命的國別時區索引，不含完整 locality resolver。
+Portable runtime MISS／解讀缺檔 → `ASTROLOGY_MATERIALIZATION.md`（解讀 §10）；verified cache reuse / Host Capability Gate，禁止 full-bundle-first。Core 含經緯度＋IANA 時區與未知時刻本命的國別時區索引，不含完整 locality resolver。
 
 ## 3. Mode Owners
 
@@ -105,8 +105,6 @@ Interpretation admission：`admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_
 Typed selector只做 deterministic evidence selection；不取得 free-text NLU、astrological-meaning、source-admission或 final-prose authority。
 
 ## 5. Production Handoff / Output Boundary
-
-兩種解讀入口需要獨立的同版素材；core-only 執行包不含解讀層。冷啟動交接見 [解讀層同版交接包](ASTROLOGY_MATERIALIZATION.md#10-解讀層同版交接包)。僅排盤／出圖不抓解讀包。
 
 Production支援 exact-reference與typed-selector兩條 composition-only path；兩者最後都必須保留：
 
