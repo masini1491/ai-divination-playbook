@@ -267,3 +267,16 @@ python -I -S -B build_astrology_interpretation_handoff.py stage <artifact.zip> <
 stage 先驗 ZIP digest、允許的路徑、exact commit、同版 core archive、已納入的 registry 與逐檔 SHA-256／Git blob，再寫入讀回及 `interpretation_handoff_verification.json`。若 digest、來源、必要檔案、registry 集合或讀回不符，停止這條路徑；不可執行只有部分檔案落地的解讀入口。Artifact 缺失或過期不代表整體不可用；可依既有獨立逐檔核對，否則如實回報未完成，不能把 core-only PASS 當成解讀可執行。
 
 驗證／保存 `interpretation_handoff_verification.json` 只證明素材交接，解讀入口的正負控制、同次輸出及獨立的新聊天室驗收仍需實際執行。
+
+### Explicit PR interpretation acceptance only
+
+只有 §4 的同 Repo／base main／完整 PR head 專用驗收才可用此路徑。若既有 PR core 測試包已產生，同一成功 Validate Playbook pull_request run 可另提供 `astrology-interpretation-pr-handoff-<PR-head-SHA>`（保留 7 天）；不新增事件、不擴大到未產生 core 測試包的 PR，普通請求不取用。
+
+經 GitHub Connect 核對兩包同屬該 run，下載後分別實算 GitHub SHA-256。先通過 §4 的原版 core verifier；解讀包須核對 test-only authority、repo、run ID、PR number、head/base/merge、同版 core archive 及 admission。包內的原版 verifier 須先以同 head 的 Connector 回傳 Git blob 身分校驗，使用 `stage-pr`、已驗 core 的原始 `HANDOFF_MANIFEST.json` 和實際取得的 PR/run 身分；缺檔或混版停止，不得替換成主線解讀包。
+
+啟動 PR 驗證器時，以實際 GitHub 結果替換參數，不使用 PR merge SHA 代替 head：
+```text
+python -I -S -B build_astrology_interpretation_handoff.py stage-pr <PR-interpretation.zip> <isolated-verified-core> --commit <head> --sha256 <GitHub ZIP SHA-256> --core-manifest <verified PR core HANDOFF_MANIFEST.json> --pr-number <PR> --base <base> --merge <CI merge> --run-id <CI run>
+```
+
+只在隔離目錄產生 `interpretation_pr_test_handoff_verification.json`，不寫 production cache 或正式 receipt。雙包通過只證明素材可用；Exact／Typed 正反例仍須另外實跑。
