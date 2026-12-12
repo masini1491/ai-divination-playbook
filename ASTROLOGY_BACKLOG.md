@@ -109,19 +109,6 @@ This item is a standing reconciliation guard. It is not a request to change curr
   - profiles may compose named policies but must not hide their identities;
   - exact 唐綺陽 compatibility remains forbidden until independently established.
 
-
-### AST-P2-050 — Source-bounded transit Mars through the natal tenth house
-
-- type: RESEARCH / SEMANTIC-ADMISSION CANDIDATE
-- status: DEFERRED
-- priority: P2
-- owner: Astrology transit research
-- trigger: a separately authorized, bounded evaluation of this single planet × house combination; no automatic promotion or adjacent entries.
-- scope: test one symbolic framing only: the verified interval can be used to reflect on which professional goal to pursue more actively. Do not infer promotion, resignation, increased workload or conflict. Natal Mars, other planets/houses and Mars–MC aspects are distinct and remain out of scope.
-- candidate sources (practitioner accounts, not predictive evidence): [Annie Heese, Mars Transits the Tenth House](https://cafeastrology.com/marstransitshouses.html); [Chris Brennan and Sylvi Osland, Episode 318 transcript, tenth-house transit discussion](https://theastrologypodcast.com/transcripts/tap-ep-318-transcript-mars-in-astrology-meaning-and-significations/). Keep locators and original paraphrases only.
-- evaluation: reuse the synthetic [#470](https://github.com/masini1491/ai-divination-playbook/pull/470) case. Positive: exact birth time, one verified Placidus natal chart and a matching Mars entry to / exit from house 10 in the same interval. Negative: natal-only placement, a different moving body/house, or an uncertain/incomplete interval must not yield the claim. Keep calculated facts separate from the symbolic reading.
-- completion gate: document source scope and positive/negative results, then separately decide whether to admit the specific claim or keep it unsupported. [Current transit boundary](ASTROLOGY_TRANSIT.md#6-transit-unsupported--uncertainty) stays in force. No calculation, ordinary routing, package, or production change is authorized by this entry.
-
 ## SHARED / pointer-only coordination
 
 ### AST-SHARED-002 — Astrology × Zi Wei reconciliation pointer
@@ -189,6 +176,7 @@ The items below are **DONE**. They are retained only as compact identity pointer
 - **AST-P2-010 — Interpolated Black Moon Lilith** — DONE.
 - **AST-P2-041 — Piecewise Chebyshev five-body ephemeris feasibility** — DONE.
 - **AST-P2-042 — Continuity-constrained / overlap Chebyshev five-body feasibility** — DONE.
+- **AST-P2-050 — Source-bounded transit Mars through the natal tenth house** — DONE; [formal transit contract](ASTROLOGY_TRANSIT.md#6-transit-unsupported--uncertainty) admits one symbolic career-goal reflection only for the verified complete interval. A clipped window returns only verified facts. Implementation: [#472](https://github.com/masini1491/ai-divination-playbook/pull/472); [exact-main CI](https://github.com/masini1491/ai-divination-playbook/actions/runs/48929545523) and separate ordinary ChatGPT main acceptance (Exact/Typed × complete/clipped, 4/4) at `82da3c161350fbfdc18c14f2fb8f3e447fad0d9d`.
 - **AST-P2-040 — Broader extended ephemeris objects** — DONE.
 - **AST-SHARED-001 — Casting/Vercel deployment isolation completion** — DONE.
 - **AST-SHARED-003 — Shared civil-time normalization contract** — DONE.
