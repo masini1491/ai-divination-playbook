@@ -20,7 +20,10 @@ RECEIPT = "interpretation_handoff_verification.json"
 PR_AUTHORITY = "workflow-pr-test-interpretation-handoff-metadata-only"
 PR_CORE_AUTHORITY = "workflow-pr-test-handoff-metadata-only"
 PR_RECEIPT = "interpretation_pr_test_handoff_verification.json"
-PR_VERIFIER = "tools/build_astrology_interpretation_handoff.py"
+VERIFIER = "tools/build_astrology_interpretation_handoff.py"
+PR_VERIFIER = VERIFIER
+MAIN_SCHEMA = 2
+PR_SCHEMA = 1
 PRODUCTION_CACHE = Path("/mnt/data/divination-astrology-runtime")
 BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
 ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
@@ -119,8 +122,8 @@ def _build(root, output, commit, *, pr=None, core_handoff=None):
             and core.get("authority") == "derived-transport-cache-only", "unexpected core authority")
     require(not payload.keys() & {row["path"] for row in core["source_files"]}, "core and companion overlap")
     meta = {
-        "schema_version": 1,
-        "authority": AUTHORITY,
+        "schema_version": PR_SCHEMA if pr else MAIN_SCHEMA,
+        "authority": PR_AUTHORITY if pr else AUTHORITY,
         "source_repository": REPO,
         "playbook_commit": commit,
         "core_archive_sha256": core["archive"]["sha256"],
@@ -132,12 +135,12 @@ def _build(root, output, commit, *, pr=None, core_handoff=None):
         require(core_handoff["files"].get(BUNDLE) == {
             "byte_size": len(bundle), "sha256": sha(bundle),
         }, "PR core handoff bundle identity mismatch")
-        verifier = read(PR_VERIFIER)
         meta.update(pr)
-        meta.update(authority=PR_AUTHORITY, verifier_path=PR_VERIFIER, verifier=identity(verifier))
-        payload[PR_VERIFIER] = verifier
+    verifier = read(VERIFIER)
+    meta.update(verifier_path=VERIFIER, verifier=identity(verifier))
+    payload[VERIFIER] = verifier
     encoded_manifest = (json.dumps(meta, indent=2, sort_keys=True) + "\n").encode("utf-8")
-    require(sum(map(len, payload.values())) + (len(encoded_manifest) if pr else 0) <= MAX_BYTES,
+    require(sum(map(len, payload.values())) + len(encoded_manifest) <= MAX_BYTES,
             "interpretation transport size cap exceeded")
     output.mkdir(parents=True, exist_ok=False)
     for path, data in payload.items():
@@ -238,20 +241,20 @@ def _stage(package, root, commit, expected_digest, *, pr=None):
                 and all(not i.is_dir() and not stat.S_ISLNK(i.external_attr >> 16) for i in infos),
                 "invalid archive members")
         meta = json.loads(z.read(MANIFEST))
-        require(meta.get("schema_version") == 1
+        require(meta.get("schema_version") == (PR_SCHEMA if pr else MAIN_SCHEMA)
                 and meta.get("authority") == (PR_AUTHORITY if pr else AUTHORITY)
                 and meta.get("source_repository") == REPO and meta.get("playbook_commit") == commit
                 and meta.get("core_archive_sha256") == core["archive_sha256"]
                 and meta.get("production_admission_sha256") == sha(admit),
                 "companion does not match verified core and commit")
         files = meta["files"]
-        auxiliary = {PR_VERIFIER} if pr else set()
-        require(names == set(files) | {MANIFEST} | auxiliary and TOOLS <= set(files)
-                and not auxiliary.intersection(files), "unexpected or missing payload files")
+        require(names == set(files) | {MANIFEST, VERIFIER} and TOOLS <= set(files)
+                and VERIFIER not in files, "unexpected or missing payload files")
         if pr:
             require(all(meta.get(k) == v for k, v in pr.items()), "companion PR/run identity mismatch")
-            require(meta.get("verifier_path") == PR_VERIFIER
-                    and meta.get("verifier") == identity(z.read(PR_VERIFIER)), "PR verifier identity mismatch")
+        require(meta.get("verifier_path") == VERIFIER
+                and meta.get("verifier") == identity(z.read(VERIFIER)),
+                "PR verifier identity mismatch" if pr else "verifier identity mismatch")
         registries = set(files) - TOOLS
         require(meta["registries"] == registry_selection(registries, z.read, ids)
                 and set(meta["registries"].values()) == registries, "unexpected or missing registry")
