@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import datetime as dt
 import json
+from functools import lru_cache
 from typing import Any, Callable, Iterable
 
 from tools.astrology_runtime import MAJOR_ASPECT_ORBS, gate_bundle
@@ -527,7 +528,9 @@ def build_transit_bundle(
     longitude_and_speed: Callable[[str, dt.datetime], tuple[float, float]] | None = None,
     provider_metadata: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    backend = longitude_and_speed or _longitude_and_speed
+    # Share exact (body, UTC datetime) samples across the portable searches for
+    # this bundle only. Do not quantize times or cache a caller-supplied backend.
+    backend = longitude_and_speed or lru_cache(maxsize=32_768)(_longitude_and_speed)
     start, end = _validate_window(start_utc, end_utc)
     moving = tuple(dict.fromkeys(moving_bodies))
     targets = tuple(dict.fromkeys(natal_targets))

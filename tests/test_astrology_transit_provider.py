@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import datetime as dt
 import unittest
+from unittest.mock import Mock, patch
 
+from tools import astrology_transit_provider as provider
 from tools.astrology_runtime import gate_bundle
 from tools.astrology_transit_provider import (
     TransitProviderInputError,
@@ -163,6 +165,54 @@ class AstrologyTransitProviderTests(unittest.TestCase):
         self.assertEqual("verified_provider", bundle["calculation_verification"])
         self.assertEqual("astronomy-engine-transit-v1", bundle["provider"]["provider_id"])
         self.assertGreaterEqual(len(bundle["facts"]["events"]), 5)
+
+    def test_portable_bundle_reuses_exact_samples_with_identical_events(self):
+        request = {
+            "start_utc": "2026-06-10T00:00:00Z",
+            "end_utc": "2026-07-05T00:00:00Z",
+            "subject_ref": "subject:cache-parity",
+            "moving_bodies": ["Mercury", "Venus"],
+            "natal_targets": ["Mercury"],
+            "aspects": ["conjunction", "square"],
+            "include_stations": True,
+            "include_ingresses": True,
+        }
+        original = provider._longitude_and_speed
+        uncached = Mock(wraps=original)
+        reference = build_transit_bundle(self.natal, longitude_and_speed=uncached, **request)
+        with patch.object(provider, "_longitude_and_speed", wraps=original) as memoized:
+            result = build_transit_bundle(self.natal, **request)
+
+        self.assertTrue(reference["facts"]["events"])
+        self.assertEqual(result, reference)
+        uncached_keys = {c.args for c in uncached.call_args_list}
+        memoized_keys = {c.args for c in memoized.call_args_list}
+        self.assertEqual(memoized_keys, uncached_keys)
+        self.assertEqual(memoized.call_count, len(memoized_keys))
+        self.assertLess(memoized.call_count, uncached.call_count)
+        self.assertEqual({body for body, _ in memoized_keys}, {"Mercury", "Venus"})
+        self.assertTrue(all(when.utcoffset() == dt.timedelta(0) for _, when in memoized_keys))
+
+    def test_portable_cache_does_not_survive_a_bundle(self):
+        request = {
+            "start_utc": "2026-06-15T00:00:00Z",
+            "end_utc": "2026-06-18T00:00:00Z",
+            "subject_ref": "subject:cache-lifetime",
+            "moving_bodies": ["Mercury"],
+            "natal_targets": ["Mercury"],
+            "aspects": ["conjunction"],
+            "include_stations": True,
+            "include_ingresses": True,
+        }
+        with patch.object(provider, "_longitude_and_speed", wraps=provider._longitude_and_speed) as sampled:
+            first = build_transit_bundle(self.natal, **request)
+            first_calls = sampled.call_args_list[:]
+            sampled.reset_mock()
+            second = build_transit_bundle(self.natal, **request)
+
+        self.assertTrue(first_calls)
+        self.assertEqual(sampled.call_args_list, first_calls)
+        self.assertEqual(first, second)
 
     def test_search_window_is_bounded(self):
         with self.assertRaisesRegex(TransitProviderInputError, "400"):
