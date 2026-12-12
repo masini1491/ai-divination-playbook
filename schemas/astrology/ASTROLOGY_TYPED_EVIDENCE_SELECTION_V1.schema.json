@@ -76,6 +76,13 @@
       "additionalProperties": false,
       "required": ["fact_selectors", "claim_selectors"],
       "properties": {
+        "absent_mars_tenth_fact_selector_ids": {
+          "description": "Optional, explicitly requested Mars tenth-house facts that were absent. These are selector IDs, not fact references.",
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {"type": "string", "minLength": 1}
+        },
         "fact_selectors": {
           "type": "array",
           "items": {

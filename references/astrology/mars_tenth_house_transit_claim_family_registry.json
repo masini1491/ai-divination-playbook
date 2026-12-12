@@ -1,0 +1,141 @@
+{
+  "schema_name": "interpretation_claim_registry",
+  "schema_version": "0.2.0-research",
+  "record_status": "REFERENCE-ONLY",
+  "record_kind": "interpretation_claim_family_registry",
+  "record_id": "mars-tenth-house-transit-research-v1",
+  "claim_family": "mars_tenth_house_transit",
+  "production_routable": false,
+  "retrieval_preconditions": {
+    "requires_l2_facts": true,
+    "requires_l3_policy": true
+  },
+  "sources": [
+    {
+      "source_id": "source:heese-mars-house10",
+      "title": "Mars Transiting the Natal Chart Houses",
+      "author_or_org": "Annie Heese / Cafe Astrology",
+      "source_role": "PRACTITIONER_REFERENCE",
+      "source_kind": "practitioner_reference",
+      "tradition_tags": [
+        "modern",
+        "transit_interpretation"
+      ],
+      "locator": "https://cafeastrology.com/marstransitshouses.html#:~:text=Mars%20Transits%20the%20Tenth%20House",
+      "language": "English",
+      "license_status": "copyrighted_web_reference",
+      "copyright_status": "copyrighted",
+      "storage_mode": [
+        "metadata_plus_locator",
+        "normalized_paraphrase"
+      ],
+      "verification_status": [
+        "identity_verified",
+        "locator_verified"
+      ],
+      "admission_status": [
+        "CLAIM_ELIGIBLE"
+      ],
+      "admission_scope": [
+        "symbolic professional initiative during transit Mars through the natal tenth house"
+      ],
+      "excluded_scope": [
+        "career outcome prediction",
+        "natal Mars placement",
+        "other planets and houses",
+        "scientific predictive validity"
+      ],
+      "independence_status": "unknown",
+      "notes": [
+        "Distinct practitioner account; source lineage independence was not established."
+      ]
+    },
+    {
+      "source_id": "source:brennan-osland-mars-house10",
+      "title": "Mars in Astrology: Meaning and Significations (Episode 318 transcript)",
+      "author_or_org": "Chris Brennan and Sylvi Osland / The Astrology Podcast",
+      "source_role": "PRACTITIONER_REFERENCE",
+      "source_kind": "practitioner_reference",
+      "tradition_tags": [
+        "modern",
+        "transit_interpretation"
+      ],
+      "publication_or_release_date": "2021-11-03",
+      "locator": "https://theastrologypodcast.com/transcripts/tap-ep-318-transcript-mars-in-astrology-meaning-and-significations/#:~:text=sometimes%20Mars%20through%20the%2010th%20house",
+      "language": "English",
+      "license_status": "copyrighted_web_reference",
+      "copyright_status": "copyrighted",
+      "storage_mode": [
+        "metadata_plus_locator",
+        "normalized_paraphrase"
+      ],
+      "verification_status": [
+        "identity_verified",
+        "locator_verified"
+      ],
+      "admission_status": [
+        "CLAIM_ELIGIBLE"
+      ],
+      "admission_scope": [
+        "symbolic professional initiative during transit Mars through the natal tenth house"
+      ],
+      "excluded_scope": [
+        "career outcome prediction",
+        "natal Mars placement",
+        "other planets and houses",
+        "scientific predictive validity"
+      ],
+      "independence_status": "unknown",
+      "notes": [
+        "Distinct practitioner account; source lineage independence was not established."
+      ]
+    }
+  ],
+  "claims": [
+    {
+      "claim_id": "claim:mars-tenth-house-professional-goal-reflection",
+      "layer": "L4",
+      "claim_type": "transit_house_professional_reflection",
+      "normalized_statement": "以這段已驗證的行運區間為象徵參照，可以想想自己想主動推進哪一項職業目標。",
+      "source_refs": [
+        "source:heese-mars-house10",
+        "source:brennan-osland-mars-house10"
+      ],
+      "source_locator_refs": [
+        "Mars Transits the Tenth House",
+        "Episode 318 transcript, tenth-house transit discussion"
+      ],
+      "tradition_tags": [
+        "modern",
+        "transit_interpretation"
+      ],
+      "tradition_context_refs": [],
+      "historical_context_refs": [
+        "context:modern_contemporary"
+      ],
+      "applies_to": [
+        "transit",
+        "house ingress",
+        "from house 9",
+        "to house 10",
+        "from house 10",
+        "to house 11",
+        "tenth house",
+        "professional initiative"
+      ],
+      "scope": "one symbolic reflection; Mars makes a verified direct 9→10→11 interval on one exact-time Placidus natal chart",
+      "confidence_status": "qualified",
+      "support_status": "tradition_bounded",
+      "conflict_group_ids": [],
+      "cautions": [
+        "僅為占星象徵反思，不預測升職、離職、工作量或主管關係，也不主張科學效力。"
+      ],
+      "storage_origin": "project-authored bounded paraphrase"
+    }
+  ],
+  "conflict_groups": [],
+  "privacy": {
+    "contains_real_birth_data": false,
+    "fixture_type": "sources and bounded symbolic wording only"
+  }
+}

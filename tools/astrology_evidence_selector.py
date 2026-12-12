@@ -17,7 +17,12 @@ import json
 from pathlib import Path
 from typing import Any
 
-from tools.astrology_interpretation_handoff import InterpretationHandoffError, build_handoff
+from tools.astrology_interpretation_handoff import (
+    MARS_TENTH_CLAIM_TYPE,
+    MARS_TENTH_REGISTRY,
+    InterpretationHandoffError,
+    build_handoff,
+)
 
 REQUEST_SCHEMA_NAME = "astrology_typed_evidence_selection_request"
 REQUEST_SCHEMA_VERSION = "1.0.0"
@@ -226,7 +231,7 @@ def _object_id_index(run: dict[str, Any], bundle_name: str) -> dict[str, str]:
     return {row["fact_id"]: row["object_id"] for row in _bundle_rows(run, bundle_name, "objects") if isinstance(row.get("object_id"), str)}
 
 
-def _fact_matches(run: dict[str, Any], selector: dict[str, Any]) -> list[dict[str, str]]:
+def _fact_matches(run: dict[str, Any], selector: dict[str, Any], *, allow_absent: bool = False) -> list[dict[str, str]]:
     kind, bundle = selector["selector_kind"], selector["bundle"]
     if kind == "object":
         matched = [row for row in _bundle_rows(run, bundle, "objects") if row.get("object_id") == selector["object_id"] and ("object_type" not in selector or row.get("object_type") == selector["object_type"])]
@@ -245,6 +250,8 @@ def _fact_matches(run: dict[str, Any], selector: dict[str, Any]) -> list[dict[st
         matched = [row for row in _bundle_rows(run, bundle, "events") if all(row.get(key) == value for key, value in fields.items())]
 
     refs = [{"bundle": bundle, "fact_id": row["fact_id"]} for row in matched]
+    if allow_absent and not refs:
+        return []
     if selector["cardinality"] == "exactly_one" and len(refs) != 1:
         raise AstrologyEvidenceSelectionError(f"fact selector {selector['selector_id']} expected exactly one match, found {len(refs)}")
     if selector["cardinality"] == "one_or_more" and not refs:
@@ -624,13 +631,28 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
     selectors_by_id = {selector["selector_id"]: selector for selector in request["fact_selectors"]}
     refs_by_selector: dict[str, list[dict[str, str]]] = {}
     fact_provenance: list[dict[str, Any]] = []
+    absent_mars_selectors: list[str] = []
     all_fact_refs: list[dict[str, str]] = []
     for selector in request["fact_selectors"]:
-        refs = _fact_matches(run, selector)
+        links = [row for row in request["claim_selectors"] if selector["selector_id"] in row["fact_selector_ids"]]
+        allow_absent = (
+            MARS_TENTH_REGISTRY in registries and bool(links)
+            and all((row.get("registry_record_id"), row["claim_type"]) == (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM_TYPE)
+                    for row in links)
+            and (selector["selector_kind"], selector["bundle"], selector.get("event_kind"), selector.get("moving_body"))
+                == ("event", "transit", "house_ingress", "Mars")
+            and 10 in (selector.get("from_house"), selector.get("to_house"))
+        )
+        refs = _fact_matches(run, selector, allow_absent=allow_absent)
         refs_by_selector[selector["selector_id"]] = refs
-        fact_provenance.append({"selector_id": selector["selector_id"], "matched_fact_refs": refs})
+        if refs:
+            fact_provenance.append({"selector_id": selector["selector_id"], "matched_fact_refs": refs})
+        else:
+            absent_mars_selectors.append(selector["selector_id"])
         all_fact_refs.extend(refs)
     all_fact_refs = _dedupe_fact_refs(all_fact_refs)
+    if not all_fact_refs:
+        raise AstrologyEvidenceSelectionError("the requested scope has no admitted facts to return")
 
     claim_requests: list[dict[str, Any]] = []
     claim_provenance: list[dict[str, Any]] = []
@@ -644,6 +666,9 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
     for selector in request["claim_selectors"]:
         linked_ids = selector["fact_selector_ids"]
         linked_refs = _dedupe_fact_refs([ref for selector_id in linked_ids for ref in refs_by_selector[selector_id]])
+        if not linked_refs and (selector.get("registry_record_id"), selector["claim_type"]) == (
+                MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM_TYPE):
+            linked_refs = all_fact_refs
         _guard_no_binding_fact_only_objects(
             run,
             selectors_by_id,
@@ -710,7 +735,11 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
         "fact_refs": all_fact_refs,
         "claim_requests": claim_requests,
         "unsupported_factors": request["unsupported_factors"],
-        "selection_provenance": {"fact_selectors": fact_provenance, "claim_selectors": claim_provenance},
+        "selection_provenance": {
+            "fact_selectors": fact_provenance,
+            "claim_selectors": claim_provenance,
+            **({"absent_mars_tenth_fact_selector_ids": absent_mars_selectors} if absent_mars_selectors else {}),
+        },
     }
     try:
         build_handoff(run, selection_to_interpretation_request(selection), repo_root=root)
