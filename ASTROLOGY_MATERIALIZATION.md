@@ -256,15 +256,82 @@ ASTROLOGY.md → interpretation / output governance
 
 僅在本次明確使用 production exact-reference／typed-selector 解讀入口且缺少已驗證素材時適用；純排盤、行運計算或出圖不取此包。先照 §4 建立同 commit 的 core 驗證，再依第 10 節補解讀層。不改 core 包、PR 測試包、地名資料或任何語意准入。
 
-整檔無法直傳時，以 GitHub Connect 尋找同一 exact commit 成功的 **main push** Validate Playbook run 及未過期的 `astrology-interpretation-handoff-<完整 SHA>`，再用 `download_workflow_artifact` 取得原生 ZIP。此 companion 只含五份解讀工具與 production manifest 允許的 claim registries，不含星曆、個資、地名套件、Vault 資料或未准入的參考 registry。它只是 transport，不是新增規則或來源權威。
+整檔無法直傳時，以 GitHub Connect 尋找同一 exact commit 成功的 **main push** Validate Playbook run 及未過期的 `astrology-interpretation-handoff-<完整 SHA>`，再用 `download_workflow_artifact` 取得原生 ZIP。此 companion 的 schema v2 含五份解讀工具、production manifest 允許的 claim registries，以及一份只供隔離啟動的 verifier；不含星曆、個資、地名套件、Vault 資料或未准入的參考 registry。Verifier 不列入解讀 payload，不安裝至已驗 core。ZIP 只是 transport，不是新增規則或來源權威。
 
-在新的隔離目錄重新驗過同版 core（不把 companion 寫入長期固定快取）。從同 commit 經 Connector 取 `tools/build_astrology_interpretation_handoff.py`，先重算其 Git blob 並與 Connector 上該檔身分比對，通過後才執行。以 GitHub 回傳的 artifact SHA-256（去掉 `sha256:` 前綴）及固定 commit 驅動：
+在新的隔離目錄重新驗過同版 core（不把 companion 寫入長期固定快取）。另外用 GitHub Connect，以**同一完整 commit**取 `tools/build_astrology_interpretation_handoff.py` 第 1 行的回傳來取得**整份檔案**的 Git blob SHA-1。這個 pin 不得取自 ZIP／其 manifest，也不必傳送完整程式碼。若 Connector 沒有回傳可確認的整檔 Git blob SHA，停止此路徑。
 
-```text
-python -I -S -B build_astrology_interpretation_handoff.py stage <artifact.zip> <verified-core-root> --commit <exact-SHA> --sha256 <artifact-SHA-256>
+以原生 ZIP 路徑、已驗 core 目錄、完整 commit、GitHub 回傳的 ZIP SHA-256（去掉 `sha256:` 前綴）、獨立的 Connector verifier blob SHA-1，依序傳給下列最小啟動程式的 `sys.argv[1:]`。只用已固定版本的本節程式（不用 ZIP 內提供的啟動指示）。在執行 verifier 前檢查 ZIP／core／commit 綁定及 verifier 原始位元組，並保留實際命令、stdout、stderr 和退出碼。
+
+```python
+# Main companion v2 bootstrap
+from hashlib import sha1, sha256
+from io import BytesIO
+import json, re, stat, subprocess, sys, tempfile
+from pathlib import Path
+from zipfile import BadZipFile, ZipFile
+
+def main():
+    zp, root, commit, digest, blob = sys.argv[1:]
+    name = "tools/build_astrology_interpretation_handoff.py"
+    mf = "INTERPRETATION_HANDOFF_MANIFEST.json"
+    limit = 1_048_576
+    repo = "masini1491/ai-divination-playbook"
+
+    def require(ok, reason):
+        if not ok:
+            raise ValueError(reason)
+
+    require(all(re.fullmatch(r"[0-9a-f]+", pin) and len(pin) == n
+                for pin, n in ((commit, 40), (digest, 64), (blob, 40))),
+            "invalid commit, artifact digest or independent verifier pin")
+    package, core = Path(zp).resolve(), Path(root).absolute()
+    with package.open("rb") as f:
+        data = f.read(limit + 1)
+    require(len(data) <= limit and sha256(data).hexdigest() == digest, "artifact digest or size mismatch")
+    with ZipFile(BytesIO(data)) as z:
+        entries = z.infolist()
+        names = {i.filename for i in entries}
+        require(len(names) == len(entries) and {name, mf} <= names
+                and sum(i.file_size for i in entries) <= limit
+                and all(not i.is_dir() and stat.S_IFMT(i.external_attr >> 16) in (0, stat.S_IFREG)
+                        for i in entries), "missing, duplicate, oversized or non-regular ZIP member")
+        m = json.loads(z.read(mf))
+        require(m.get("schema_version") == 2
+                and m.get("authority") == "workflow-interpretation-handoff-metadata-only"
+                and m.get("source_repository") == repo and m.get("playbook_commit") == commit
+                and m.get("verifier_path") == name, "companion schema, authority or commit mismatch")
+        files = m.get("files")
+        require(isinstance(files, dict) and files and not ({name, mf} & files.keys())
+                and names == {name, mf} | files.keys(), "missing or unexpected declared payload member")
+        verifier = z.read(name)
+    marker_path = core / "core_bundle_verification.json"
+    require(core.is_dir() and not core.is_symlink() and not marker_path.is_symlink(),
+            "verified core directory required")
+    cm = json.loads(marker_path.read_bytes())
+    require(cm.get("verified") is True and cm.get("repository") == repo
+            and cm.get("playbook_commit") == commit
+            and re.fullmatch(r"[0-9a-f]{64}", cm.get("archive_sha256", ""))
+            and cm["archive_sha256"] == m.get("core_archive_sha256"), "companion and verified core mismatch")
+    actual_blob = sha1(f"blob {len(verifier)}\0".encode("ascii") + verifier).hexdigest()
+    require(actual_blob == blob, "independent verifier Git blob mismatch")
+    require(m.get("verifier") == {"byte_size": len(verifier), "sha256": sha256(verifier).hexdigest(),
+                                  "git_blob_sha": actual_blob}, "verifier manifest identity mismatch")
+    with tempfile.TemporaryDirectory(prefix="ast-interpretation-verifier-") as tmp:
+        runner = Path(tmp) / Path(name).name
+        runner.write_bytes(verifier)
+        require(runner.read_bytes() == verifier, "verifier read-back mismatch")
+        argv = [sys.executable, "-I", "-S", "-B", str(runner), "stage", str(package),
+                str(core), "--commit", commit, "--sha256", digest]
+        print("stage_argv=" + json.dumps(argv), flush=True)
+        return subprocess.run(argv, cwd=tmp, check=False).returncode
+
+try:
+    sys.exit(main())
+except (AttributeError, BadZipFile, KeyError, OSError, TypeError, ValueError) as err:
+    sys.exit(f"STOP_BEFORE_VERIFIER_EXECUTION: {err}")
 ```
 
-stage 先驗 ZIP digest、允許的路徑、exact commit、同版 core archive、已納入的 registry 與逐檔 SHA-256／Git blob，再寫入讀回及 `interpretation_handoff_verification.json`。若 digest、來源、必要檔案、registry 集合或讀回不符，停止這條路徑；不可執行只有部分檔案落地的解讀入口。Artifact 缺失或過期不代表整體不可用；可依既有獨立逐檔核對，否則如實回報未完成，不能把 core-only PASS 當成解讀可執行。
+`stage` 再驗 ZIP digest、允許的路徑、exact commit、同版 core archive、已納入的 registry 與逐檔 SHA-256／Git blob，再寫入讀回及 `interpretation_handoff_verification.json`。若 digest、來源、必要檔案、registry 集合或讀回不符，停止這條路徑；不可執行只有部分檔案落地的解讀入口。Schema v2 不把缺少 verifier 的 ZIP 降級成舊格式。需要核對歷史 schema v1 時，只依該固定 commit 的文件和工具，不把舊包帶入目前路徑。Artifact 缺失或過期不代表整體不可用；可依既有獨立逐檔核對，否則如實回報未完成，不能把 core-only PASS 當成解讀可執行。
 
 驗證／保存 `interpretation_handoff_verification.json` 只證明素材交接，解讀入口的正負控制、同次輸出及獨立的新聊天室驗收仍需實際執行。
 
