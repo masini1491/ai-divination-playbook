@@ -254,13 +254,15 @@ ASTROLOGY.md → interpretation / output governance
 
 ## 10. 解讀層同版交接包
 
-僅在本次明確使用 production exact-reference／typed-selector 解讀入口且缺少已驗證素材時適用；純排盤、行運計算或出圖不取此包。先照 §4 建立同 commit 的 core 驗證，再依第 10 節補解讀層。不改 core 包、PR 測試包、地名資料或任何語意准入。
+本次要求已准入的解讀，且 exact-reference／typed-selector 所需素材尚未驗證時，才讀本節。自然問法不必指定入口名稱：依 mode owner 選到解讀入口後，即適用本節。純排盤、行運計算或出圖不取解讀包。先依 §4 在新隔離目錄驗過同 commit 的 core；不寫長期固定快取。
 
-整檔無法直傳時，以 GitHub Connect 尋找同一 exact commit 成功的 **main push** Validate Playbook run 及未過期的 `astrology-interpretation-handoff-<完整 SHA>`，再用 `download_workflow_artifact` 取得原生 ZIP。此 companion 的 schema v2 含五份解讀工具、production manifest 允許的 claim registries，以及一份只供隔離啟動的 verifier；不含星曆、個資、地名套件、Vault 資料或未准入的參考 registry。Verifier 不列入解讀 payload，不安裝至已驗 core。ZIP 只是 transport，不是新增規則或來源權威。
+**主線 v2 ZIP：先固定外部預期值，再原樣啟動。**
 
-在新的隔離目錄重新驗過同版 core（不把 companion 寫入長期固定快取）。另外用 GitHub Connect，以**同一完整 commit**取 `tools/build_astrology_interpretation_handoff.py` 第 1 行的回傳來取得**整份檔案**的 Git blob SHA-1。這個 pin 不得取自 ZIP／其 manifest，也不必傳送完整程式碼。若 Connector 沒有回傳可確認的整檔 Git blob SHA，停止此路徑。
+1. 整檔無法直傳時，透過 GitHub Connect 選同一 exact commit 的成功 **main push** Validate Playbook run 及其未過期的 `astrology-interpretation-handoff-<完整 SHA>`。保留原始 run ID、artifact ID 與 GitHub 回傳的 ZIP SHA-256；去掉 `sha256:` 前綴後，原值就是預期 digest。用 `download_workflow_artifact` 取得原生 ZIP。**不得把本機 ZIP 的實算值、包內宣告或舊紀錄代入預期值。**
+2. 另以同一完整 commit 的 GitHub Connect 檔案讀取，取 `tools/build_astrology_interpretation_handoff.py` 第 1 行回傳的**整檔 Git blob SHA-1**。不得從 ZIP 或其 manifest 取代，不必傳送完整程式碼。獨立的 ZIP 預期 digest 或 verifier blob pin 缺失時，停止此 ZIP 路徑，不執行包內程式。
+3. **原樣執行下方程式碼塊**，不可自行重寫啟動程序、略過預檢或直接呼叫 `stage`。將原生 ZIP 路徑、已驗 core 目錄、完整 commit、步驟 1 的預期 digest、步驟 2 的獨立 blob pin，依序傳給 `sys.argv[1:]`。任何預檢不符即在執行 verifier 前停止。留存兩個預期值的 Connector 回傳、原樣啟動的實際命令與輸出（含成功進入 `stage` 時的 `stage_argv`）、stderr 和退出碼；不能只用 `stage` 的收據證明預期值取自哪裡。
 
-以原生 ZIP 路徑、已驗 core 目錄、完整 commit、GitHub 回傳的 ZIP SHA-256（去掉 `sha256:` 前綴）、獨立的 Connector verifier blob SHA-1，依序傳給下列最小啟動程式的 `sys.argv[1:]`。只用已固定版本的本節程式（不用 ZIP 內提供的啟動指示）。在執行 verifier 前檢查 ZIP／core／commit 綁定及 verifier 原始位元組，並保留實際命令、stdout、stderr 和退出碼。
+此 companion 的 schema v2 只運送五份解讀工具、production manifest 准入的 claim registries 與隔離啟動用 verifier。Verifier 不屬於解讀 payload，不安裝到 core。它不含星曆、個資、地名套件、Vault 資料或未准入 registry，不改 core 包、PR 測試包、地名資料或任何語意准入。ZIP 只負責交接，不是規則或來源權威。
 
 ```python
 # Main companion v2 bootstrap
