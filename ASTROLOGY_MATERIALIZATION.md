@@ -262,6 +262,12 @@ ASTROLOGY.md → interpretation / output governance
 2. 另以同一完整 commit 的 GitHub Connect 檔案讀取，取 `tools/build_astrology_interpretation_handoff.py` 第 1 行回傳的**整檔 Git blob SHA-1**。不得從 ZIP 或其 manifest 取代，不必傳送完整程式碼。獨立的 ZIP 預期 digest 或 verifier blob pin 缺失時，停止此 ZIP 路徑，不執行包內程式。
 3. **原樣執行下方程式碼塊**，不可自行重寫啟動程序、略過預檢或直接呼叫 `stage`。將原生 ZIP 路徑、已驗 core 目錄、完整 commit、步驟 1 的預期 digest、步驟 2 的獨立 blob pin，依序傳給 `sys.argv[1:]`。任何預檢不符即在執行 verifier 前停止。留存兩個預期值的 Connector 回傳、原樣啟動的實際命令與輸出（含成功進入 `stage` 時的 `stage_argv`）、stderr 和退出碼；不能只用 `stage` 的收據證明預期值取自哪裡。
 
+**可下載留證（僅限產品驗收，或使用者要求交付執行紀錄）。** 將下列同次證據一併交付為隔離證據檔或 ZIP；一般問答不因此新增證據包步驟。
+
+- **預期值來源**：保留本次 GitHub Connect 的原始 artifact metadata 回傳與獨立 verifier blob 回傳，或可直接開啟這兩項原始工具紀錄的參照。最低需可核對 exact commit、run ID、artifact ID、GitHub 回傳的 ZIP SHA-256，以及 verifier 路徑與 Git blob SHA-1。實際傳入的兩個預期值須能追溯到這兩筆回傳，與本機實算的 digest 分開標記。
+- **實際啟動**：執行前保留實際交給 Python 的 bootstrap 檔原始 bytes 及該檔實算 SHA-256。驗收時，比對同 commit 下方 Python 區塊（不含圍欄，UTF-8、LF、保留末尾 LF）；另保留實際啟動 argv、stdout（含進入 `stage` 時的 `stage_argv`）、stderr 與退出碼。
+- **缺證據的界線**：只有數值相等、事後重查、模型轉錄或 `stage` 收據，不足以證明本次預期值的來源或 bootstrap 原樣執行。原始紀錄無法交付或核對時，將相應的程序查核標為 `UNKNOWN`，明列缺項；不得補造紀錄或將程序標成 PASS。這不改寫已取得的計算／解讀結果，也不放寬步驟 1–3 的執行前停止條件。證據不得帶入憑證、簽名下載 URL 或不必要的個資。
+
 此 companion 的 schema v2 只運送五份解讀工具、production manifest 准入的 claim registries 與隔離啟動用 verifier。Verifier 不屬於解讀 payload，不安裝到 core。它不含星曆、個資、地名套件、Vault 資料或未准入 registry，不改 core 包、PR 測試包、地名資料或任何語意准入。ZIP 只負責交接，不是規則或來源權威。
 
 ```python
