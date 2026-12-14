@@ -12,6 +12,7 @@ import json
 from pathlib import Path
 import sys
 from typing import Any, Collection, Sequence
+from uuid import NAMESPACE_URL, uuid5
 from zoneinfo import ZoneInfo
 
 from tools.astrology_orchestrator import BODY_NAMES, run_request
@@ -154,6 +155,61 @@ def _project_rows(run: dict[str, Any], year: int) -> list[tuple[str, ...]]:
     return rows
 
 
+def _calendar_text(value: str) -> str:
+    return (value.replace("\\", "\\\\").replace("\r\n", "\n").replace("\r", "\n")
+            .replace("\n", "\\n").replace(";", "\\;").replace(",", "\\,"))
+
+
+def _calendar_line(value: str) -> bytes:
+    """Fold at 75 octets, including each continuation's leading space."""
+    lines: list[bytes] = []
+    part = bytearray()
+    for char in value:
+        encoded = char.encode("utf-8")
+        if len(part) + len(encoded) > 75:
+            lines.append(bytes(part))
+            part = bytearray(b" ")
+        part.extend(encoded)
+    return b"\r\n".join([*lines, bytes(part)]) + b"\r\n"
+
+
+def _calendar_stamp(instant: datetime) -> str:
+    if instant.utcoffset() is None:
+        raise ValueError("calendar timestamp requires an explicit offset")
+    return _iso_utc(instant.replace(microsecond=0)).replace("-", "").replace(":", "")
+
+
+def _render_calendar(rows: Sequence[tuple[str, ...]], *, created_at: datetime) -> bytes | None:
+    """Project only timeline facts; preserve source precision in the description."""
+    if not rows:
+        return None
+    lines = ["BEGIN:VCALENDAR", "VERSION:2.0",
+             "PRODID:-//AI Divination Playbook//Annual Transit Timeline//ZH-TW",
+             "CALSCALE:GREGORIAN"]
+    seen: set[str] = set()
+    stamp = _calendar_stamp(created_at)
+    namespace = "https://github.com/masini1491/ai-divination-playbook/annual-transit/"
+    for taipei, utc, body, label, detail, motion, passage, _, fact_id, earlier in rows:
+        instant = _from_utc(utc)
+        uid = f"{uuid5(NAMESPACE_URL, namespace + fact_id + '/' + _iso_utc(instant))}@github.com"
+        if uid in seen:
+            raise ValueError("duplicate fact in calendar")
+        seen.add(uid)
+        description = [f"台灣時間：{taipei}", f"UTC 原始時間：{utc}", f"事件 ID：{fact_id}"]
+        if motion:
+            description.append(f"行進方向：{motion}")
+        if passage:
+            description.append(f"相位通過序列：{passage}")
+        if earlier:
+            description.append(f"年內逆行重返；較早通過事件 ID：{earlier}")
+        lines.extend(["BEGIN:VEVENT", f"UID:{uid}", f"DTSTAMP:{stamp}",
+                      f"DTSTART:{_calendar_stamp(instant)}", "TRANSP:TRANSPARENT",
+                      "SUMMARY:" + _calendar_text(f"{body}｜{label}｜{detail}"),
+                      "DESCRIPTION:" + _calendar_text("\n".join(description)), "END:VEVENT"])
+    lines.append("END:VCALENDAR")
+    return b"".join(_calendar_line(line) for line in lines)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Export a Taiwan civil-year Astrology transit timeline (facts only).")
     parser.add_argument("natal_request", type=Path, help="Standard exact-time natal request JSON")
@@ -162,6 +218,7 @@ def main() -> int:
     parser.add_argument("--natal-target", action="append", choices=BODY_NAMES, required=True)
     parser.add_argument("--aspect", action="append", choices=tuple(MAJOR_ASPECT_ORBS), required=True)
     parser.add_argument("--host-family", choices=("chatgpt", "portable"), default="portable")
+    parser.add_argument("--ics", action="store_true", help="Also export facts as a local iCalendar file")
     parser.add_argument("--output-dir", type=Path, required=True, help="New, private output directory")
     args = parser.parse_args()
     try:
@@ -173,6 +230,7 @@ def main() -> int:
         )
         run = run_request(request, host_family=args.host_family)
         rows = _project_rows(run, args.year)
+        calendar = _render_calendar(rows, created_at=datetime.now(timezone.utc)) if args.ics else None
         args.output_dir.mkdir(mode=0o700)
         with (args.output_dir / "timeline.csv").open("x", encoding="utf-8-sig", newline="") as csv_file:
             writer = csv.writer(csv_file)
@@ -181,6 +239,9 @@ def main() -> int:
         with (args.output_dir / "calculation.json").open("x", encoding="utf-8") as run_file:
             json.dump(run, run_file, ensure_ascii=False, indent=2)
             run_file.write("\n")
+        if calendar is not None:
+            with (args.output_dir / "timeline.ics").open("xb") as calendar_file:
+                calendar_file.write(calendar)
     except (OSError, ValueError, KeyError, TypeError, RuntimeError) as exc:
         print(f"Annual timeline not generated: {exc}", file=sys.stderr)
         return 1
@@ -192,6 +253,8 @@ def main() -> int:
         "effective_backend_summary": metadata.get("effective_backend_summary"),
         "timeline": str(args.output_dir / "timeline.csv"),
         "calculation_record": str(args.output_dir / "calculation.json"),
+        **({"calendar": str(args.output_dir / "timeline.ics") if calendar is not None else None}
+           if args.ics else {}),
     }, ensure_ascii=False))
     return 0
 
