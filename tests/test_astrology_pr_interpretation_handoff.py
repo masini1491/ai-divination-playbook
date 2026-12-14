@@ -265,6 +265,9 @@ class PrInterpretationHandoffTests(unittest.TestCase):
                             "--pr-number", str(self.NUMBER), "--base", self.base, "--merge", self.merge,
                             "--run-id", str(self.RUN)], cwd=self.repo, capture_output=True, check=True)
         self.assertFalse(p.stderr)
+        expected_paths = companion.TOOLS | {self.EXTRA}
         self.assertEqual(json.loads(p.stdout),
-                         {"action": "stage-pr", "commit": self.head, "files": 6, "registries": 1})
-        self.assertTrue((self.verified / companion.PR_RECEIPT).exists())
+                         {"action": "stage-pr", "commit": self.head,
+                          "files": len(expected_paths), "registries": 1})
+        receipt = json.loads((self.verified / companion.PR_RECEIPT).read_text(encoding="utf-8"))
+        self.assertEqual(set(receipt["files"]), expected_paths)

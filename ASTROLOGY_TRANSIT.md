@@ -107,3 +107,16 @@ python -m tools.astrology_annual_timeline natal-request.json \
 - 範圍是 `Asia/Taipei` 當年 1/1 00:00 到次年 1/1 00:00（不含終點）。依 UTC 原始時間排序；保留台灣時間、UTC 與每筆 fact ID。
 - 表格列本命宮界穿越、選定精確相位與停滯轉向。相位保留 provider 的通過次序。只有在同一年內找到較早的順行反向穿越同一宮界，或順行通過同一個相位角度分支，才把後來的逆行事件標為「年內逆行重返」，並保留前一筆 fact ID。逆行不自動等於重返；年外不推斷。
 - 從新隔離目錄交付 `timeline.csv` 與同次的 `calculation.json`（原 run 與實際 provider/backend）。不覆寫現有目錄、不公開個資、不寫 Reading Record；不另增加普通占星的步驟。
+
+## 8. 年度關係／合作摘要（明確要求才啟用）
+
+只有使用者明確要求指定曆年的關係／合作象徵反思，才使用本節；純年度時間線仍走 §7，不取解讀包。這不是通用流年解讀、感情預測或合盤。先依 [雙包交接契約](ASTROLOGY_MATERIALIZATION.md#10-解讀層同版交接包) 驗證同版 Core 與 Interpretation v2，從已驗證目錄執行：
+
+```bash
+python -m tools.astrology_annual_relationship_summary natal-request.json \
+  --year 2026 --output-dir annual-relationship-2026
+```
+
+使用 §7 的基本本命 JSON，出生時間須確定，宮位用 Placidus。只查火星，同一次使用配對的 Astronomy Engine 本命／行運 provider 搜尋台灣曆年（不含次年起點）的宮界與停滯；不合併其他 run 或補取年外事件。摘要只列涉及第七宮的穿越及其台灣時間、UTC、Fact ID。只有唯一兩筆穿越且通過 §6 現有完整順行區間准入及輸出閘門，才附同一則有來源的合作反思。跨年缺一端、逆行重返、額外穿越或無事件時，不硬挑一段、不推測結果；只回已驗證的事實。
+
+交付同次 `summary.json` 和 `calculation.json`；有送交解讀准入時另留 `interpretation_handoff.json`。不覆寫、不公開個資、不寫 Reading Record。驗證或執行錯誤時停止，不把它當成「沒有行運」。

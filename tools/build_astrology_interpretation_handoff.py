@@ -28,6 +28,7 @@ PRODUCTION_CACHE = Path("/mnt/data/divination-astrology-runtime")
 BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
 ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
 TOOLS = {
+    "tools/astrology_annual_relationship_summary.py",
     "tools/astrology_reading_pipeline.py",
     "tools/astrology_typed_reading_pipeline.py",
     "tools/astrology_evidence_selector.py",
