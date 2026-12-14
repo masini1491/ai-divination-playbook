@@ -120,3 +120,18 @@ python -m tools.astrology_annual_relationship_summary natal-request.json \
 使用 §7 的基本本命 JSON，出生時間須確定，宮位用 Placidus。只查火星，同一次使用配對的 Astronomy Engine 本命／行運 provider 搜尋台灣曆年（不含次年起點）的宮界與停滯；不合併其他 run 或補取年外事件。摘要只列涉及第七宮的穿越及其台灣時間、UTC、Fact ID。只有唯一兩筆穿越且通過 §6 現有完整順行區間准入及輸出閘門，才附同一則有來源的合作反思。跨年缺一端、逆行重返、額外穿越或無事件時，不硬挑一段、不推測結果；只回已驗證的事實。
 
 交付同次 `summary.json` 和 `calculation.json`；有送交解讀准入時另留 `interpretation_handoff.json`。不覆寫、不公開個資、不寫 Reading Record。驗證或執行錯誤時停止，不把它當成「沒有行運」。
+
+## 9. 年度職涯摘要（明確要求才啟用）
+
+限指定曆年的職涯象徵反思。純時間線走 §7，非年度第十宮解讀走 §6。依 [雙包交接契約](ASTROLOGY_MATERIALIZATION.md#10-解讀層同版交接包) 驗證同版 Core 與 Interpretation v2，再從驗證目錄執行：
+
+```bash
+python -m tools.astrology_annual_career_summary natal-request.json \
+  --year 2027 --output-dir annual-career-2027
+```
+
+用 §7 本命 JSON（確定出生時間、Placidus）。以配對 Astronomy Engine 本命／行運同次搜尋火星的台灣曆年宮界與停滯，不跨年、不混合 run 或 provider。第十宮穿越保留台灣時間、UTC 與 Fact ID。
+
+唯一兩筆穿越須符合 §6 順行 9→10→11，且區間（含端點）無火星停滯，才經輸出閘門附一則既有、有來源的職業目標反思。這道停滯檢查不改 §6；不預測升遷或轉職。跨年截斷、逆行重返、多次穿越、停滯或無事件只回事實；計算或驗證失敗則停止。
+
+交付 `summary.json`、`calculation.json`，若送交解讀准入另留 `interpretation_handoff.json`。不覆寫、不公開個資、不寫 Reading Record。
