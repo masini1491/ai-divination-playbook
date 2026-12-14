@@ -100,6 +100,34 @@ def build(root, output, commit):
     return _build(root, output, commit)
 
 
+def pr_inputs_changed(root, base, head):
+    """Trigger the same-run test pair for changes to actual companion inputs."""
+    watched = TOOLS | {VERIFIER}
+    delta = set(git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z",
+                    base, head, "--", *sorted(watched), "references/astrology").decode("utf-8").split("\0"))
+    if delta & watched:
+        return True
+    changed_registries = {path for path in delta if REGISTRY.fullmatch(path)}
+    if not changed_registries:
+        return False
+
+    # Resolve admitted registry paths on both sides to account for deletes or
+    # renames. The normal pack builder still verifies HEAD against the merge.
+    def admitted_paths(commit):
+        entries = tree_entries(root, commit)
+
+        def read(path):
+            mode, kind, blob = entries[path]
+            require((mode, kind) == ("100644", "blob"), f"not a tracked regular file: {path}")
+            return git(root, "cat-file", "blob", blob)
+
+        ids = admitted_ids(json.loads(read(ADMISSION)))
+        selected = registry_selection((p for p in entries if REGISTRY.fullmatch(p)), read, ids)
+        return set(selected.values())
+
+    return bool(changed_registries & (admitted_paths(base) | admitted_paths(head)))
+
+
 def _build(root, output, commit, *, pr=None, core_handoff=None):
     entries = tree_entries(root, commit)
     merged = tree_entries(root, pr["validation_merge_commit"]) if pr else None
