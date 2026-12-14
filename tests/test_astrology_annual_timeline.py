@@ -1,13 +1,22 @@
 from __future__ import annotations
 
-from datetime import timedelta
+from contextlib import redirect_stderr, redirect_stdout
+from datetime import datetime, timedelta, timezone
+from io import StringIO
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 from tools.astrology_annual_timeline import (
     _from_utc,
     _project_rows,
+    _render_calendar,
     _year_bounds,
     build_annual_request,
+    main,
 )
 
 START = "2026-12-31T16:00:00Z"
@@ -33,7 +42,7 @@ def project(*events):
         "status": "admitted",
         "runtime_gates": {"natal": {"status": "admitted"}, "transit": {"status": "admitted"}},
         "fact_bundles": {"transit": {
-            "provider": {"search_start_utc": START, "search_end_utc": END},
+            "provider": {"search_start_utc": START, "search_end_utc": END, "provider_id": "synthetic"},
             "facts": {"events": list(events)},
         }},
     }
@@ -175,6 +184,117 @@ class AnnualTimelineProjectionTests(unittest.TestCase):
                 "event_kind": "unexpected", "fact_id": "unexpected", "moving_body": "Jupiter",
                 "exact_time_utc": "2027-04-03T00:00:00Z",
             }), 2027)
+
+
+class AnnualTimelineCalendarTests(unittest.TestCase):
+    created = datetime(2026, 12, 14, 9, 50, tzinfo=timezone.utc)
+
+    @staticmethod
+    def unfold(data):
+        return data.replace(b"\r\n ", b"").decode("utf-8").splitlines()
+
+    def invocation(self, root, run, name, ics=False):
+        seed = root / "natal.json"
+        seed.write_text(json.dumps(natal_request()), encoding="utf-8")
+        out = root / name
+        args = ["timeline", str(seed), "--year", "2027", "--moving-body", "Mars",
+                "--moving-body", "Jupiter", "--natal-target", "Sun", "--aspect",
+                "square", "--output-dir", str(out)]
+        with patch.object(sys, "argv", args + (["--ics"] if ics else [])), \
+                patch("tools.astrology_annual_timeline.run_request", return_value=run) as provider, \
+                redirect_stdout(StringIO()) as stdout, redirect_stderr(StringIO()) as stderr:
+            exit_code = main()
+        return out, exit_code, stdout.getvalue(), stderr.getvalue(), provider.call_count
+
+    def test_calendar_projects_each_admitted_row_as_a_transparent_utc_event(self):
+        flow = project(
+            house("first-crossing", "2027-02-03T00:00:00.123456Z", "direct"),
+            house("return-crossing", "2027-03-03T00:00:00Z", "retrograde", 10, 9),
+            aspect("aspect", "2027-04-03T00:00:00Z", "direct", 90.0, 1, 2),
+            {"event_kind": "station", "fact_id": "station", "moving_body": "Jupiter",
+             "exact_time_utc": "2027-05-03T00:00:00Z", "transition": "direct_to_retrograde"},
+        )
+        lines = self.unfold(_render_calendar(_project_rows(flow, 2027), created_at=self.created))
+        self.assertEqual(("BEGIN:VCALENDAR", "END:VCALENDAR"), (lines[0], lines[-1]))
+        self.assertEqual(4, lines.count("BEGIN:VEVENT"))
+        self.assertEqual(4, lines.count("END:VEVENT"))
+        self.assertEqual(4, lines.count("TRANSP:TRANSPARENT"))
+        self.assertIn("DTSTART:20270203T000000Z", lines)
+        self.assertIn("DTSTAMP:20261214T095000Z", lines)
+        self.assertIn("UTC 原始時間：2027-02-03T00:00:00.123456Z", "\n".join(lines))
+        self.assertIn("台灣時間：2027-02-03T08:00:00.123456+08:00", "\n".join(lines))
+        self.assertIn("較早通過事件 ID：first-crossing", "\n".join(lines))
+        self.assertFalse(any(s.startswith(("DTEND:", "DURATION:", "ATTENDEE:", "ORGANIZER:")) or
+                             s == "BEGIN:VALARM" for s in lines))
+
+    def test_same_fact_uid_survives_reexport_but_equal_second_does_not_collapse_facts(self):
+        rows = _project_rows(project(
+            house("a", "2027-02-03T00:00:00.100Z", "direct"),
+            house("b", "2027-02-03T00:00:00.200Z", "direct"),
+        ), 2027)
+        once = self.unfold(_render_calendar(rows, created_at=self.created))
+        twice = self.unfold(_render_calendar(rows, created_at=self.created + timedelta(hours=1)))
+        uid = [s for s in once if s.startswith("UID:")]
+        self.assertEqual(uid, [s for s in twice if s.startswith("UID:")])
+        self.assertEqual(2, len(set(uid)))
+        self.assertEqual(2, once.count("DTSTART:20270203T000000Z"))
+
+    def test_fold_is_utf8_safe_and_text_cannot_inject_properties(self):
+        hostile_id = "至多七十五位元組" * 25 + "\\;，,\r\nATTENDEE:bad"
+        rows = _project_rows(project(house(hostile_id, "2027-02-03T00:00:00Z", "direct")), 2027)
+        calendar = _render_calendar(rows, created_at=self.created)
+        self.assertTrue(calendar.endswith(b"END:VCALENDAR\r\n"))
+        self.assertNotIn(b"\n", calendar.replace(b"\r\n", b""))
+        lines = calendar.split(b"\r\n")
+        self.assertLessEqual(max(map(len, lines)), 75)
+        self.assertGreater(sum(s.startswith(b" ") for s in lines), 2)
+        for s in lines:
+            s.decode("utf-8")
+        unfolded = self.unfold(calendar)
+        self.assertFalse(any(s.startswith("ATTENDEE:") for s in unfolded))
+        self.assertIn("\\\\\\;，\\,\\nATTENDEE:bad", "\n".join(unfolded))
+
+    def test_exact_duplicate_fact_is_rejected(self):
+        rows = _project_rows(project(house("a", "2027-02-03T00:00:00Z", "direct")), 2027)
+        with self.assertRaisesRegex(ValueError, "duplicate fact"):
+            _render_calendar(rows * 2, created_at=self.created)
+
+    def test_cli_opt_in_preserves_exact_csv_json_and_omits_private_seed(self):
+        data = project(house("a", "2027-02-03T00:00:00Z", "direct"))
+        with TemporaryDirectory() as root:
+            a, exit_a, stdout_a, stderr_a, calls_a = self.invocation(Path(root), data, "default")
+            b, exit_b, stdout_b, stderr_b, calls_b = self.invocation(Path(root), data, "calendar", True)
+            self.assertEqual((0, 0, "", "", 1, 1), (exit_a, exit_b, stderr_a, stderr_b, calls_a, calls_b))
+            self.assertEqual({"timeline.csv", "calculation.json"}, {p.name for p in a.iterdir()})
+            self.assertEqual({"timeline.csv", "calculation.json", "timeline.ics"}, {p.name for p in b.iterdir()})
+            for name in ("timeline.csv", "calculation.json"):
+                self.assertEqual((a/name).read_bytes(), (b/name).read_bytes())
+            self.assertNotIn("calendar", json.loads(stdout_a))
+            self.assertEqual(str(b/"timeline.ics"), json.loads(stdout_b)["calendar"])
+            content = (b/"timeline.ics").read_bytes()
+            self.assertNotIn(b"synthetic-annual", content)
+            self.assertNotIn(b"1992-04-15", content)
+
+    def test_empty_success_is_not_failure_or_fake_icalendar(self):
+        self.assertIsNone(_render_calendar([], created_at=self.created))
+        with TemporaryDirectory() as root:
+            out, code, stdout, stderr, calls = self.invocation(Path(root), project(), "empty", True)
+            self.assertEqual((0, "", 1), (code, stderr, calls))
+            self.assertEqual(0, json.loads(stdout)["event_count"])
+            self.assertIsNone(json.loads(stdout)["calendar"])
+            self.assertEqual({"timeline.csv", "calculation.json"}, {p.name for p in out.iterdir()})
+
+    def test_no_export_before_fact_gates_and_no_overwrite(self):
+        with TemporaryDirectory() as root:
+            out, code, stdout, stderr, calls = self.invocation(Path(root), {"status": "rejected"}, "bad", True)
+            self.assertEqual((1, "", 1), (code, stdout, calls))
+            self.assertIn("Fact Gates", stderr)
+            self.assertFalse(out.exists())
+            out.mkdir()
+            (out/"timeline.ics").write_bytes(b"existing")
+            _, code, _, stderr, calls = self.invocation(Path(root), project(), "bad", True)
+            self.assertEqual((1, 0, b"existing"), (code, calls, (out/"timeline.ics").read_bytes()))
+            self.assertIn("will not overwrite", stderr)
 
 
 if __name__ == "__main__":
