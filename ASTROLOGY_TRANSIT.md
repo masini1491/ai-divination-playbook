@@ -88,3 +88,20 @@ Timing window是 symbolic / methodological interpretation window，不是現實�
 - deterministic event fact與 symbolic meaning必須分層表達。
 
 共通 source / safety / recording / handoff rule回到 `ASTROLOGY.md`。
+
+## 7. 年度行運時間線（僅計算）
+
+只有使用者明確要一個曆年的行運時間線／表格時，才額外使用 `tools/astrology_annual_timeline.py`。先依 [core materialization](ASTROLOGY_MATERIALIZATION.md#4-runtime-reuse--host-integration-fast-path) 驗證同版核心；此為 facts-only，**不取解讀包、不做流年解讀、不增加語意 claim**。
+
+使用標準 `astrology_reading_request` 的基本本命 JSON（`reading_mode=natal`、出生時間 exact、不含擴充點或解讀參數）；明確指定目標年、2～3 個行運天體、1～3 個本命目標與欲查的主要相位。未指定的目標／相位不代選。由原有 orchestrator 選 provider、建立本命及行運事實並通過兩層 Fact Gate；不改用手算、不混合 provider。範例：
+
+```bash
+python -m tools.astrology_annual_timeline natal-request.json \
+  --year 2027 --moving-body Mars --moving-body Jupiter \
+  --natal-target Sun --aspect conjunction --aspect square \
+  --host-family chatgpt --output-dir annual-2027
+```
+
+- 範圍是 `Asia/Taipei` 當年 1/1 00:00 到次年 1/1 00:00（不含終點）。依 UTC 原始時間排序；保留台灣時間、UTC 與每筆 fact ID。
+- 表格列本命宮界穿越、選定精確相位與停滯轉向。相位保留 provider 的通過次序。只有在同一年內找到較早的順行反向穿越同一宮界，或順行通過同一個相位角度分支，才把後來的逆行事件標為「年內逆行重返」，並保留前一筆 fact ID。逆行不自動等於重返；年外不推斷。
+- 從新隔離目錄交付 `timeline.csv` 與同次的 `calculation.json`（原 run 與實際 provider/backend）。不覆寫現有目錄、不公開個資、不寫 Reading Record；不另增加普通占星的步驟。
