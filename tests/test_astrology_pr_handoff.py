@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from tools import build_astrology_interpretation_handoff as companion
 from tools.build_astrology_pr_handoff import (
     BUNDLE, VERIFIER, PR_AUTHORITY, REPO, git, git_blob, prepare,
 )
@@ -119,6 +120,83 @@ class AstrologyCandidateHandoffTests(unittest.TestCase):
         self.merge()
         self.assertIsNone(self.run_prepare())
         self.assertFalse(self.out.exists())
+
+    def bump_candidate(self, files):
+        git(self.root, "switch", "-q", "candidate")
+        git(self.root, "reset", "--hard", self.base)
+        for path, contents in files.items():
+            self.write(path, contents)
+        self.commit("non-Core candidate")
+        self.candidate = self.head()
+        self.merge()
+        for path in (BUNDLE, VERIFIER):
+            self.assertEqual(git(self.root, "cat-file", "blob", f"{self.base}:{path}"),
+                             git(self.root, "cat-file", "blob", f"{self.candidate}:{path}"))
+
+    def test_allowlisted_companion_tool_only_stages_core_for_candidate_head(self):
+        path = "tools/astrology_annual_relationship_summary.py"
+        self.assertIn(path, companion.TOOLS)
+        self.bump_candidate({path: b"# synthetic tool\n"})
+        m = self.run_prepare()
+        self.assertEqual(self.candidate, m["playbook_commit"])
+        self.assertEqual(self.merge_id, m["validation_merge_commit"])
+        self.assertEqual(git(self.root, "cat-file", "blob", f"{self.base}:{BUNDLE}"),
+                         (self.out / BUNDLE).read_bytes())
+
+    def test_companion_verifier_only_triggers_handoff(self):
+        self.bump_candidate({companion.VERIFIER: b"# synthetic companion verifier\n"})
+        self.assertIsNotNone(self.run_prepare())
+
+    def test_companion_only_keeps_merge_checkout_and_event_gates(self):
+        self.bump_candidate({"tools/astrology_output_guard.py": b"# fixture\n"})
+        self.assertIsNone(self.run_prepare(event_name="workflow_dispatch"))
+        with self.assertRaisesRegex(ValueError, "validated checkout"):
+            self.run_prepare(merge_sha=self.candidate)
+        self.event["pull_request"]["head"]["repo"]["full_name"] = "fork/other"
+        self.assertIsNone(self.run_prepare())
+        self.assertFalse(self.out.exists())
+
+    def registry_fixture(self):
+        allowed = "references/astrology/approved_claim_family_registry.json"
+        other = "references/astrology/unused_claim_family_registry.json"
+
+        def data(record, version):
+            return json.dumps({"schema_name": "interpretation_claim_registry",
+                               "record_id": record, "revision": version}).encode()
+
+        git(self.root, "switch", "-q", "main")
+        git(self.root, "reset", "--hard", self.base)
+        self.write(companion.ADMISSION, json.dumps({
+            "status": "PRODUCTION_ADMITTED", "admitted_research_registries": ["approved-v1"],
+        }).encode())
+        self.write(allowed, data("approved-v1", 1))
+        self.write(other, data("unused-v1", 1))
+        self.commit("registry fixture")
+        self.base = self.head()
+        return allowed, other, data
+
+    def test_admitted_registry_only_triggers_handoff(self):
+        approved, _, data = self.registry_fixture()
+        self.bump_candidate({approved: data("approved-v1", 2)})
+        self.assertIsNotNone(self.run_prepare())
+
+    def test_unadmitted_registry_plus_docs_do_not_trigger_artifacts(self):
+        _, unused, data = self.registry_fixture()
+        self.bump_candidate({unused: data("unused-v1", 2), "notes.md": b"new documentation\n"})
+        self.assertIsNone(self.run_prepare())
+        self.assertFalse(self.out.exists())
+
+    def test_moved_admitted_registry_is_not_missed(self):
+        old, _, data = self.registry_fixture()
+        dest = "references/astrology/renamed_claim_family_registry.json"
+        git(self.root, "switch", "-q", "candidate")
+        git(self.root, "reset", "--hard", self.base)
+        (self.root / old).unlink()
+        self.write(dest, data("approved-v1", 1))
+        self.commit("rename admitted registry")
+        self.candidate = self.head()
+        self.merge()
+        self.assertIsNotNone(self.run_prepare())
 
     def test_stale_source_metadata_is_not_packaged(self):
         git(self.root, "switch", "-q", "candidate")

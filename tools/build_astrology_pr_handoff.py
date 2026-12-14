@@ -9,6 +9,20 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 
+# CI invokes this file directly; resolve the sibling even in isolated Python.
+if __package__:
+    from .build_astrology_interpretation_handoff import pr_inputs_changed
+else:
+    from importlib.util import module_from_spec, spec_from_file_location
+
+    _spec = spec_from_file_location("_astrology_companion", Path(__file__).with_name(
+        "build_astrology_interpretation_handoff.py"))
+    if _spec is None or _spec.loader is None:
+        raise ImportError("could not load the adjacent Astrology companion builder")
+    _companion = module_from_spec(_spec)
+    _spec.loader.exec_module(_companion)
+    pr_inputs_changed = _companion.pr_inputs_changed
+
 REPO = "masini1491/ai-divination-playbook"
 BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
 VERIFIER = "tools/build_astrology_core_bundle.py"
@@ -47,7 +61,8 @@ def prepare(root, output, *, event_name, event, repository, merge_sha):
     blob = lambda commit, path: git(root, "cat-file", "blob", f"{commit}:{path}")
     bundle_bytes = blob(head, BUNDLE)
     verifier_bytes = blob(head, VERIFIER)
-    if bundle_bytes == blob(base, BUNDLE) and verifier_bytes == blob(base, VERIFIER):
+    core_changed = bundle_bytes != blob(base, BUNDLE) or verifier_bytes != blob(base, VERIFIER)
+    if not core_changed and not pr_inputs_changed(root, base, head):
         return None
     if git(root, "rev-parse", "HEAD").decode().strip() != merge_sha:
         raise ValueError("validated checkout does not match CI merge commit")
@@ -108,7 +123,7 @@ def main():
     result = prepare(Path.cwd(), args.output, event_name=os.environ["GITHUB_EVENT_NAME"],
                      event=event, repository=os.environ["GITHUB_REPOSITORY"], merge_sha=os.environ["GITHUB_SHA"])
     if result is None:
-        print("No in-scope PR Astrology bundle change; no acceptance artifact.")
+        print("No in-scope PR Astrology handoff input change; no acceptance artifact.")
         return
     with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as fp:
         print("package_ready=true", file=fp)

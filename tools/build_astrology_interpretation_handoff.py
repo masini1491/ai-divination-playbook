@@ -28,6 +28,7 @@ PRODUCTION_CACHE = Path("/mnt/data/divination-astrology-runtime")
 BUNDLE = "runtime/astrology/CHATGPT_DETERMINISTIC_CORE_BUNDLE.json"
 ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
 TOOLS = {
+    "tools/astrology_annual_relationship_summary.py",
     "tools/astrology_reading_pipeline.py",
     "tools/astrology_typed_reading_pipeline.py",
     "tools/astrology_evidence_selector.py",
@@ -97,6 +98,34 @@ def build(root, output, commit):
     require(re.fullmatch(r"[0-9a-f]{40}", commit), "full commit SHA required")
     require(git(root, "rev-parse", "HEAD").decode().strip() == commit, "checkout commit mismatch")
     return _build(root, output, commit)
+
+
+def pr_inputs_changed(root, base, head):
+    """Trigger the same-run test pair for changes to actual companion inputs."""
+    watched = TOOLS | {VERIFIER}
+    delta = set(git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "-z",
+                    base, head, "--", *sorted(watched), "references/astrology").decode("utf-8").split("\0"))
+    if delta & watched:
+        return True
+    changed_registries = {path for path in delta if REGISTRY.fullmatch(path)}
+    if not changed_registries:
+        return False
+
+    # Resolve admitted registry paths on both sides to account for deletes or
+    # renames. The normal pack builder still verifies HEAD against the merge.
+    def admitted_paths(commit):
+        entries = tree_entries(root, commit)
+
+        def read(path):
+            mode, kind, blob = entries[path]
+            require((mode, kind) == ("100644", "blob"), f"not a tracked regular file: {path}")
+            return git(root, "cat-file", "blob", blob)
+
+        ids = admitted_ids(json.loads(read(ADMISSION)))
+        selected = registry_selection((p for p in entries if REGISTRY.fullmatch(p)), read, ids)
+        return set(selected.values())
+
+    return bool(changed_registries & (admitted_paths(base) | admitted_paths(head)))
 
 
 def _build(root, output, commit, *, pr=None, core_handoff=None):

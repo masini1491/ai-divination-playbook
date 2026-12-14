@@ -268,7 +268,7 @@ ASTROLOGY.md → interpretation / output governance
 - **實際啟動**：執行前保留實際交給 Python 的 bootstrap 檔原始 bytes 及該檔實算 SHA-256。驗收時，比對同 commit 下方 Python 區塊（不含圍欄，UTF-8、LF、保留末尾 LF）；另保留實際啟動 argv、stdout（含進入 `stage` 時的 `stage_argv`）、stderr 與退出碼。
 - **缺證據的界線**：只有數值相等、事後重查、模型轉錄或 `stage` 收據，不足以證明本次預期值的來源或 bootstrap 原樣執行。原始紀錄無法交付或核對時，將相應的程序查核標為 `UNKNOWN`，明列缺項；不得補造紀錄或將程序標成 PASS。這不改寫已取得的計算／解讀結果，也不放寬步驟 1–3 的執行前停止條件。證據不得帶入憑證、簽名下載 URL 或不必要的個資。
 
-此 companion 的 schema v2 只運送五份解讀工具、production manifest 准入的 claim registries 與隔離啟動用 verifier。Verifier 不屬於解讀 payload，不安裝到 core。它不含星曆、個資、地名套件、Vault 資料或未准入 registry，不改 core 包、PR 測試包、地名資料或任何語意准入。ZIP 只負責交接，不是規則或來源權威。
+此 companion 的 schema v2 只運送 companion builder 白名單中的解讀工具、production manifest 准入的 claim registries 與隔離啟動用 verifier。Verifier 不屬於解讀 payload，不安裝到 core。它不含星曆、個資、地名套件、Vault 資料或未准入 registry，不改 core 包、PR 測試包、地名資料或任何語意准入。ZIP 只負責交接，不是規則或來源權威。
 
 ```python
 # Main companion v2 bootstrap
@@ -345,7 +345,7 @@ except (AttributeError, BadZipFile, KeyError, OSError, TypeError, ValueError) as
 
 ### Explicit PR interpretation acceptance only
 
-只有 §4 的同 Repo／base main／完整 PR head 專用驗收才可用此路徑。若既有 PR core 測試包已產生，同一成功 Validate Playbook pull_request run 可另提供 `astrology-interpretation-pr-handoff-<PR-head-SHA>`（保留 7 天）；不新增事件、不擴大到未產生 core 測試包的 PR，普通請求不取用。
+只有 §4 的同 Repo／base main／完整 PR head 專用驗收才可用此路徑。若既有 PR core 測試包已產生，同一成功 Validate Playbook pull_request run 可另提供 `astrology-interpretation-pr-handoff-<PR-head-SHA>`（保留 7 天）；不新增事件，普通請求不取用。PR 若改動 Core bundle、Core verifier、准入的解讀交接工具／registry 或 companion verifier，CI 可產出同次雙包；只有解讀變更時仍以同 PR head 的未變 Core bytes 綁定本次驗證。純文件或未准入 registry 變更不觸發打包。
 
 經 GitHub Connect 核對兩包同屬該 run，下載後分別實算 GitHub SHA-256。先通過 §4 的原版 core verifier；解讀包須核對 test-only authority、repo、run ID、PR number、head/base/merge、同版 core archive 及 admission。包內的原版 verifier 須先以同 head 的 Connector 回傳 Git blob 身分校驗，使用 `stage-pr`、已驗 core 的原始 `HANDOFF_MANIFEST.json` 和實際取得的 PR/run 身分；缺檔或混版停止，不得替換成主線解讀包。
 
