@@ -35,6 +35,23 @@ MARS_TENTH_CLAIM = "claim:mars-tenth-house-professional-goal-reflection"
 MARS_TENTH_CLAIM_TYPE = "transit_house_professional_reflection"
 MARS_TENTH_UNSUPPORTED = "mars_tenth_house_professional_reflection_unavailable"
 
+MARS_SEVENTH_REGISTRY = "mars-seventh-house-transit-research-v1"
+MARS_SEVENTH_CLAIM = "claim:mars-seventh-house-partnership-reflection"
+MARS_SEVENTH_CLAIM_TYPE = "transit_house_partnership_reflection"
+MARS_SEVENTH_UNSUPPORTED = "mars_seventh_house_partnership_reflection_unavailable"
+MARS_REFLECTION_SELECTOR_HOUSES = {
+    (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM_TYPE): 10,
+    (MARS_SEVENTH_REGISTRY, MARS_SEVENTH_CLAIM_TYPE): 7,
+}
+_MARS_REFLECTION_WINDOWS = {
+    (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM): (
+        10, MARS_TENTH_UNSUPPORTED, "缺少同一已驗證的火星第十宮完整出入區間；只保留已選的事實。",
+    ),
+    (MARS_SEVENTH_REGISTRY, MARS_SEVENTH_CLAIM): (
+        7, MARS_SEVENTH_UNSUPPORTED, "缺少同一已驗證且無停滯轉向的火星第七宮完整順行區間；只保留已選的事實。",
+    ),
+}
+
 
 class InterpretationHandoffError(ValueError):
     """The proposed interpretation evidence selection is not production-admissible."""
@@ -380,10 +397,12 @@ def _admit_claim(
 
 
 
-def _mars_tenth_window_verified(
-    run: dict[str, Any], refs: list[dict[str, str]]
+def _mars_house_window_verified(
+    run: dict[str, Any], refs: list[dict[str, str]], house: int
 ) -> bool:
-    """Admit one complete direct crossing from a single verified portable run."""
+    """Admit only an explicitly supported complete Mars house crossing."""
+    if house not in (7, 10):
+        return False
     request = run.get("normalized_request")
     if not isinstance(request, dict) or request.get("reading_mode") != "transit":
         return False
@@ -441,16 +460,26 @@ def _mars_tenth_window_verified(
         if (len({when for when, _ in crossings}) != len(crossings)
                 or any(not lo <= when <= hi or row.get("house_system") != "Placidus" for when, row in crossings)):
             return False
-        tenth = [(i, e) for i, (_, e) in enumerate(crossings) if 10 in (e.get("from_house"), e.get("to_house"))]
-        if len(tenth) != 2:
+        visits = [(i, e) for i, (_, e) in enumerate(crossings) if house in (e.get("from_house"), e.get("to_house"))]
+        if len(visits) != 2:
             return False
-        (i, entry), (j, leave) = tenth
+        (i, entry), (j, leave) = visits
+        if house == 7:
+            # Direct boundary directions alone do not exclude a reversal between them.
+            if config.get("include_stations") is not True or provider["event_families"].get("stations") is not True:
+                return False
+            if any(crossings[i][0] <= utc(e.get("exact_time_utc")) <= crossings[j][0]
+                   for e in transit["facts"]["events"]
+                   if e.get("event_kind") == "station" and e.get("moving_body") == "Mars"):
+                return False
         return (
             j == i + 1
-            and (entry.get("from_house"), entry.get("to_house"), entry.get("motion_direction")) == (9, 10, "direct")
-            and (leave.get("from_house"), leave.get("to_house"), leave.get("motion_direction")) == (10, 11, "direct")
-            and (entry.get("cusp_house_number"), leave.get("cusp_house_number")) == (10, 11)
-            and (entry.get("cusp_longitude_deg"), leave.get("cusp_longitude_deg")) == (cusps[10], cusps[11])
+            and (entry.get("from_house"), entry.get("to_house"), entry.get("motion_direction"))
+                == (house - 1, house, "direct")
+            and (leave.get("from_house"), leave.get("to_house"), leave.get("motion_direction"))
+                == (house, house + 1, "direct")
+            and (entry.get("cusp_house_number"), leave.get("cusp_house_number")) == (house, house + 1)
+            and (entry.get("cusp_longitude_deg"), leave.get("cusp_longitude_deg")) == (cusps[house], cusps[house + 1])
             and len(refs) == 2
             and {_ref_key(ref) for ref in refs} == {("transit", entry["fact_id"]), ("transit", leave["fact_id"])}
         )
@@ -483,9 +512,10 @@ def build_handoff(run: Any, request: Any, *, repo_root: Path | None = None) -> d
     if not isinstance(source_policy, dict):
         raise InterpretationHandoffError("production source_policy is invalid")
 
-    # Reserved candidate reason comes only from the verified pair check below.
+    # Reserved reasons come only from the verified pair checks below.
+    window_reasons = {policy[1] for policy in _MARS_REFLECTION_WINDOWS.values()}
     normalized["unsupported_factors"] = [
-        item for item in normalized["unsupported_factors"] if item["factor"] != MARS_TENTH_UNSUPPORTED
+        item for item in normalized["unsupported_factors"] if item["factor"] not in window_reasons
     ]
     selected_claims: list[dict[str, Any]] = []
     used_conflicts: dict[str, dict[str, Any]] = {}
@@ -518,12 +548,11 @@ def build_handoff(run: Any, request: Any, *, repo_root: Path | None = None) -> d
                     f"registry {registry_id} requires normalized semantic_profile={required_profile}"
                 )
         admitted_claim = _admit_claim(registry_entry, claim_request["claim_id"], source_policy)
-        if (registry_id, claim_request["claim_id"]) == (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM):
-            if not _mars_tenth_window_verified(admitted_run, claim_request["fact_refs"]):
-                normalized["unsupported_factors"].append({
-                    "factor": MARS_TENTH_UNSUPPORTED,
-                    "reason": "缺少同一已驗證的火星第十宮完整出入區間；只保留已選的事實。",
-                })
+        window = _MARS_REFLECTION_WINDOWS.get((registry_id, claim_request["claim_id"]))
+        if window:
+            house, factor, reason = window
+            if not _mars_house_window_verified(admitted_run, claim_request["fact_refs"], house):
+                normalized["unsupported_factors"].append({"factor": factor, "reason": reason})
                 continue
         admitted_claim["fact_refs"] = claim_request["fact_refs"]
         selected_claims.append(admitted_claim)

@@ -18,8 +18,7 @@ from pathlib import Path
 from typing import Any
 
 from tools.astrology_interpretation_handoff import (
-    MARS_TENTH_CLAIM_TYPE,
-    MARS_TENTH_REGISTRY,
+    MARS_REFLECTION_SELECTOR_HOUSES,
     InterpretationHandoffError,
     build_handoff,
 )
@@ -631,24 +630,26 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
     selectors_by_id = {selector["selector_id"]: selector for selector in request["fact_selectors"]}
     refs_by_selector: dict[str, list[dict[str, str]]] = {}
     fact_provenance: list[dict[str, Any]] = []
-    absent_mars_selectors: list[str] = []
+    absent_mars_selectors: dict[int, list[str]] = {7: [], 10: []}
     all_fact_refs: list[dict[str, str]] = []
     for selector in request["fact_selectors"]:
         links = [row for row in request["claim_selectors"] if selector["selector_id"] in row["fact_selector_ids"]]
+        link_keys = {(row.get("registry_record_id"), row["claim_type"]) for row in links}
+        link_key = next(iter(link_keys)) if len(link_keys) == 1 else None
+        house = MARS_REFLECTION_SELECTOR_HOUSES.get(link_key) if link_key and link_key[0] in registries else None
+        crossing = (selector.get("from_house"), selector.get("to_house"))
         allow_absent = (
-            MARS_TENTH_REGISTRY in registries and bool(links)
-            and all((row.get("registry_record_id"), row["claim_type"]) == (MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM_TYPE)
-                    for row in links)
+            house is not None
             and (selector["selector_kind"], selector["bundle"], selector.get("event_kind"), selector.get("moving_body"))
                 == ("event", "transit", "house_ingress", "Mars")
-            and 10 in (selector.get("from_house"), selector.get("to_house"))
+            and ((house == 10 and 10 in crossing) or (house == 7 and crossing in ((6, 7), (7, 8))))
         )
         refs = _fact_matches(run, selector, allow_absent=allow_absent)
         refs_by_selector[selector["selector_id"]] = refs
         if refs:
             fact_provenance.append({"selector_id": selector["selector_id"], "matched_fact_refs": refs})
-        else:
-            absent_mars_selectors.append(selector["selector_id"])
+        elif allow_absent:
+            absent_mars_selectors[house].append(selector["selector_id"])
         all_fact_refs.extend(refs)
     all_fact_refs = _dedupe_fact_refs(all_fact_refs)
     if not all_fact_refs:
@@ -666,9 +667,12 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
     for selector in request["claim_selectors"]:
         linked_ids = selector["fact_selector_ids"]
         linked_refs = _dedupe_fact_refs([ref for selector_id in linked_ids for ref in refs_by_selector[selector_id]])
-        if not linked_refs and (selector.get("registry_record_id"), selector["claim_type"]) == (
-                MARS_TENTH_REGISTRY, MARS_TENTH_CLAIM_TYPE):
+        reflection_house = MARS_REFLECTION_SELECTOR_HOUSES.get((selector.get("registry_record_id"), selector["claim_type"]))
+        if not linked_refs and reflection_house == 10:
             linked_refs = all_fact_refs
+        elif not linked_refs and reflection_house == 7:
+            # Keep a fact-only path, but never let unrelated selectors supply a complete substitute window.
+            linked_refs = all_fact_refs[:1]
         _guard_no_binding_fact_only_objects(
             run,
             selectors_by_id,
@@ -680,15 +684,23 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
         required_applicability: set[str] = set()
         applicability_scope = selector["applicability_scope"]
         for selector_id in linked_ids:
-            required_applicability.update(
-                _fact_bound_applicability(
-                    run,
-                    selectors_by_id[selector_id],
-                    refs_by_selector[selector_id],
-                    applicability_scope,
-                    manifest,
+            fact_selector = selectors_by_id[selector_id]
+            if (reflection_house == 7 and applicability_scope == "selector_shape"
+                    and (fact_selector["selector_kind"], fact_selector["bundle"],
+                         fact_selector.get("event_kind"), fact_selector.get("moving_body"))
+                        == ("event", "transit", "house_ingress", "Mars")
+                    and (fact_selector.get("from_house"), fact_selector.get("to_house")) in ((7, 6), (8, 7))):
+                # Locate the optional claim by its supported topic, without rewriting
+                # the selected facts. The handoff still rejects a reverse crossing.
+                required_applicability.update(_selector_applicability({
+                    **fact_selector, "from_house": fact_selector["to_house"], "to_house": fact_selector["from_house"],
+                }))
+            else:
+                required_applicability.update(
+                    _fact_bound_applicability(
+                        run, fact_selector, refs_by_selector[selector_id], applicability_scope, manifest,
+                    )
                 )
-            )
         matches = _select_claims(
             registries,
             selector,
@@ -738,7 +750,8 @@ def select_evidence(reading_run: Any, typed_request: Any, *, repo_root: Path | N
         "selection_provenance": {
             "fact_selectors": fact_provenance,
             "claim_selectors": claim_provenance,
-            **({"absent_mars_tenth_fact_selector_ids": absent_mars_selectors} if absent_mars_selectors else {}),
+            **({"absent_mars_tenth_fact_selector_ids": absent_mars_selectors[10]} if absent_mars_selectors[10] else {}),
+            **({"absent_mars_seventh_fact_selector_ids": absent_mars_selectors[7]} if absent_mars_selectors[7] else {}),
         },
     }
     try:

@@ -19,6 +19,9 @@ import json
 # Kept local to the guard so its existing standalone CLI still needs only stdlib.
 MARS_TENTH_IDENTITY = ("mars-tenth-house-transit-research-v1", "claim:mars-tenth-house-professional-goal-reflection")
 MARS_TENTH_UNSUPPORTED = "mars_tenth_house_professional_reflection_unavailable"
+MARS_SEVENTH_IDENTITY = ("mars-seventh-house-transit-research-v1", "claim:mars-seventh-house-partnership-reflection")
+MARS_SEVENTH_UNSUPPORTED = "mars_seventh_house_partnership_reflection_unavailable"
+_MARS_REFLECTION_LABELS = {MARS_TENTH_IDENTITY: "tenth", MARS_SEVENTH_IDENTITY: "seventh"}
 from pathlib import Path
 from typing import Any
 
@@ -302,12 +305,13 @@ def _validate_unit_refs(
             raise AstrologyOutputGuardError(
                 f"{path} cites claim with invalid fact applicability binding: {ref['registry_record_id']} / {ref['claim_id']}"
             )
-        if _claim_key(ref) == MARS_TENTH_IDENTITY:
+        mars_house = _MARS_REFLECTION_LABELS.get(_claim_key(ref))
+        if mars_house:
             expected = {_fact_key(link) for link in raw_links if isinstance(link, dict)
                         and isinstance(link.get("fact_id"), str) and isinstance(link.get("bundle"), str)}
             if (len(unit["claim_refs"]) != 1 or len(expected) != 2 or expected != unit_fact_keys
                     or unit["text"] != claim.get("normalized_statement")):
-                raise AstrologyOutputGuardError(f"{path} must use the bounded Mars tenth-house reflection and both verified crossings")
+                raise AstrologyOutputGuardError(f"{path} must use the bounded Mars {mars_house}-house reflection and both verified crossings")
         for raw in raw_links:
             if not isinstance(raw, dict):
                 raise AstrologyOutputGuardError(
@@ -352,6 +356,19 @@ def build_output(handoff: Any, draft: Any) -> dict[str, Any]:
         normalized["evidence"] = [unit for unit in normalized["evidence"] if not has_mars_claim(unit)]
         if not normalized["evidence"]:
             raise AstrologyOutputGuardError("unavailable Mars tenth-house reflection requires a fact-only evidence unit")
+    seventh_units = [unit for unit in (normalized["conclusion"], *normalized["evidence"])
+                     if any(_claim_key(ref) == MARS_SEVENTH_IDENTITY for ref in unit["claim_refs"])]
+    if MARS_SEVENTH_IDENTITY not in claim_index and any(
+            isinstance(row, dict) and row.get("factor") == MARS_SEVENTH_UNSUPPORTED
+            for row in admitted_handoff.get("unsupported_factors", [])):
+        if any(unit is normalized["conclusion"] or len(unit["claim_refs"]) != 1 for unit in seventh_units):
+            raise AstrologyOutputGuardError("unavailable Mars seventh-house reflection requires a fact-only conclusion and a separate optional unit")
+        normalized["evidence"] = [unit for unit in normalized["evidence"]
+                                  if not any(unit is optional for optional in seventh_units)]
+        if not normalized["evidence"]:
+            raise AstrologyOutputGuardError("unavailable Mars seventh-house reflection requires a fact-only evidence unit")
+    elif len(seventh_units) > 1:
+        raise AstrologyOutputGuardError("Mars seventh-house reflection may appear only once")
     _validate_unit_refs(
         normalized["conclusion"],
         path="$.conclusion",
