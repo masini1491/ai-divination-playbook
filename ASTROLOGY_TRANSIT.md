@@ -106,7 +106,7 @@ python -m tools.astrology_annual_timeline natal-request.json \
 
 - 範圍是 `Asia/Taipei` 當年 1/1 00:00 到次年 1/1 00:00（不含終點）。依 UTC 原始時間排序；保留台灣時間、UTC 與每筆 fact ID。
 - 表格列本命宮界穿越、選定精確相位與停滯轉向。相位保留 provider 的通過次序。只有在同一年內找到較早的順行反向穿越同一宮界，或順行通過同一個相位角度分支，才把後來的逆行事件標為「年內逆行重返」，並保留前一筆 fact ID。逆行不自動等於重返；年外不推斷。
-- 交付 `timeline.csv` 與 `calculation.json`。`--ics` 選擇輸出 `timeline.ics`（無事件不產檔）。只寫新隔離目錄，不同步行事曆、不公開個資、不寫 Reading Record。
+- 交付 `timeline.csv` 與 `calculation.json`。**明確要行事曆檔才加 `--ics`**；「勿匯入」本身不算。無事件不產 `timeline.ics`。只寫新隔離目錄，不同步、不公開個資、不寫 Reading Record。
 
 ## 8. 年度關係／合作摘要（明確要求才啟用）
 
