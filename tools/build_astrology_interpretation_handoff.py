@@ -30,6 +30,7 @@ ADMISSION = "admissions/astrology/ASTROLOGY_PRODUCTION_ADMISSION_V1.json"
 TOOLS = {
     "tools/astrology_annual_career_summary.py",
     "tools/astrology_annual_relationship_summary.py",
+    "tools/astrology_relationship_year_index.py",
     "tools/astrology_reading_pipeline.py",
     "tools/astrology_typed_reading_pipeline.py",
     "tools/astrology_evidence_selector.py",
