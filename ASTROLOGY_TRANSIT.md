@@ -121,6 +121,8 @@ python -m tools.astrology_annual_relationship_summary natal-request.json \
 
 交付同次 `summary.json` 和 `calculation.json`；有送交解讀准入時另留 `interpretation_handoff.json`。不覆寫、不公開個資、不寫 Reading Record。驗證或執行錯誤時停止，不把它當成「沒有行運」。
 
+連續 2–5 年用同雙包 `tools.astrology_relationship_year_index`（`--start-year`／`--end-year`／`--output-dir`）。逐年留證及輸出 JSON／CSV，不拼接；首錯停止。
+
 ## 9. 年度職涯摘要（明確要求才啟用）
 
 限指定曆年的職涯象徵反思。純時間線走 §7，非年度第十宮解讀走 §6。依 [雙包交接契約](ASTROLOGY_MATERIALIZATION.md#10-解讀層同版交接包) 驗證同版 Core 與 Interpretation v2，再從驗證目錄執行：
