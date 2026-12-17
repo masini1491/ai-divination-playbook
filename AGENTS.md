@@ -1,27 +1,34 @@
 # AGENTS.md
-## Baseline
+## AI Development Playbook baseline
 Shared AI Development Playbook: `masini1491/ai-development-playbook`
 Playbook baseline: `main`
 Project AI mode: ChatGPT-Only
 
+Shared bootstrap: `CHAT_INIT.md`（依啟用閘門）
+Shared reporting contract: declared Playbook baseline → `REPORTING.md`
+Applicability: substantive user-facing engineering / repository-maintenance replies only; activation-independent and does not replace `CHATGPT_OUTPUT.md` for divination question delivery or interpretation output.
+## Authority boundary
+
 ChatGPT: within explicitly authorized Task/Stage paths, maintain governance, canonical docs, source, tests and tooling; validate and commit/push as approved.
 Only the human maintainer changes actor/path/action permissions. No self-expansion or secrets access. Retain project exclusions and validation/approval gates; deletion, release, deployment and external-service changes need explicit approval.
 
-Shared reporting contract: declared Playbook baseline → `REPORTING.md`
-Applicability: substantive user-facing engineering / repository-maintenance replies only; activation-independent and does not replace `CHATGPT_OUTPUT.md` for divination question delivery or interpretation output.
-## 儲存庫用途與權威
-
 公開、可重用的 AI 占卜方法與治理手冊，不儲存私人占卜日誌或個人預測資料。
 
-權威原則：
+本 repository 的 project-specific authority；adoption does not grant authority.
 
 - `main` 是目前 canonical source of truth。
-- 穩定 policy 只保留一個 canonical owner；routing、index、runtime cache 或 generated artifact 不得成為第二份 current-state database。
+- 規則只留一個 canonical owner；索引、快取與生成物不是第二份 current state。
 - `CHAT_INIT.md` 是 fresh-session bootstrap／repository access／freshness／task routing／handoff owner。
 - `PLAYBOOK_INDEX.json` 是 machine-readable routing-only capability／owner index；不是 policy authority。
-- `CHATGPT_LOAD_PACK.json` 是由 canonical owners 產生的 **derived retrieval cache**；只用來減少 cold-start GitHub reads，不取得 policy authority。若 cache 與 canonical owner 發生任何衝突，以 canonical owner 為準。
+- `CHATGPT_LOAD_PACK.json` 是減少 cold-start 讀取的 **derived cache**，不具權威；衝突以 canonical owner 為準。
 
-### 核心 canonical owners
+## Project-specific minimum contract
+
+- Canonical technical source(s): `REPOSITORY_ARCHITECTURE.md` 與下表。
+- Current coordination surface: `REPOSITORY_ARCHITECTURE.md`
+- Required validation: canonical CI；依 `BEHAVIORAL_EVAL.md` 與 regression matrix 限定回歸範圍。
+- Project-specific exceptions or restrictions: Connect-only、隱私、Runtime 與寫入限制見本文。
+§2.7 只映射各方法 backlog 與寫入路徑，不是佇列；共通語意由已啟用的 `AI_CONTEXT.md` / `REPOSITORY_EXECUTION.md` 擁有。
 
 | Responsibility | Owner |
 | --- | --- |
@@ -103,18 +110,14 @@ resolve repo/ref when currentness matters
 5. `BEHAVIORAL_EVAL.md`、`references/`、`CASE_STUDIES/`預設 Cold；exact owner已知就直讀。
 6. old chat／memory 不得覆蓋 current reality、原始 Input Contract、method facts或 current canonical rule。
 
-## ChatGPT Coordination Write Mapping
-
-Method-scoped backlog topology與 coordination-write path contract → `REPOSITORY_ARCHITECTURE.md` §2.7；generic semantics仍由 activated shared `AI_CONTEXT.md` / `REPOSITORY_EXECUTION.md` 擁有。
-
 ## 維護與 validation
 
 - 優先修改既有 canonical owner；不在 README／AGENTS／CHAT_INIT／index／load pack／method owner間複製完整 normative policy。
 - Generated artifacts（含 `CHATGPT_LOAD_PACK.json`）只由 canonical generator產生；loader budget是 repository-payload proxy，不等同 wall-clock latency。
 - Runtime stochastic implementation只在 `runtime/casting/**` 維護；external references仍需 source/ref/license/adopted-scope boundary。
 - 變更 bootstrap／routing／Runtime／method owner／Reading lifecycle/record／output或 loader semantics時，依 `BEHAVIORAL_EVAL.md` + regression matrix選最低充分 regression。
-- Repository maintenance的 generic GitHub operation、Action Contract Closure與validation procedure由已啟動的 shared development baseline + canonical CI workflow擁有；project-specific local overrides仍優先。
+- 維護的 GitHub 操作、Action Contract Closure 與驗證依已啟用的共通手冊及 canonical CI；本地覆寫優先。
 
 ## 外部參考
 
-Declared `masini1491/ai-development-playbook` common baseline 依上方 adoption／activation contract 處理。其他公開 Tarot／Meihua／Liuyao／Astrology／Qimen／AI methodology repository 仍只是 external references；所有 GitHub source acquisition 只走 GitHub connector，其他外部規則不會自動成為本 Repo authority。
+共通手冊依上方啟用契約；其餘外部 Repo 僅供參考，不取得本 Repo 權威。GitHub 來源只經 Connect。
