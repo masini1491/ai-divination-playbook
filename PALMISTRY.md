@@ -2,7 +2,7 @@
 
 > Status: **architecture scaffold / not production-routable**
 >
-> 本檔先建立手相能力的責任邊界與未來擴充位置；目前**不代表 Playbook 已正式支援手相占讀**。`METHOD_ROUTING.md`、`PLAYBOOK_INDEX.json`、`CHAT_INIT.md` 的 production method set 仍以 Tarot / Meihua / Liuyao 為準。
+> 本檔先建立手相能力的責任邊界與未來擴充位置；目前**不代表 Playbook 已正式支援手相占讀**。一般占問的自動選法仍只涵蓋 Tarot / Meihua / Liuyao；Astrology v1 與 Zi Wei production 只在使用者明確指定時，依各自 canonical owner 與已核准的範圍處理。手相維持 Cold scaffold，不進 production routing。
 
 ## 1. Loading Boundary｜預設不進 Hot Path
 
