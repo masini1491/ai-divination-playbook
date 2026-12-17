@@ -28,7 +28,6 @@ Only the human maintainer changes actor/path/action permissions. No self-expansi
 - Current coordination surface: `REPOSITORY_ARCHITECTURE.md`
 - Required validation: canonical CI；依 `BEHAVIORAL_EVAL.md` 與 regression matrix 限定回歸範圍。
 - Project-specific exceptions or restrictions: Connect-only、隱私、Runtime 與寫入限制見本文。
-§2.7 只映射各方法 backlog 與寫入路徑，不是佇列；共通語意由已啟用的 `AI_CONTEXT.md` / `REPOSITORY_EXECUTION.md` 擁有。
 
 | Responsibility | Owner |
 | --- | --- |
@@ -109,6 +108,10 @@ resolve repo/ref when currentness matters
 4. material/question/lifecycle/record需求才載 `INPUT_CONTRACT.md`／`QUESTION_DESIGN.md`／`READING_LIFECYCLE.md`／`READING_RECORD.md`。
 5. `BEHAVIORAL_EVAL.md`、`references/`、`CASE_STUDIES/`預設 Cold；exact owner已知就直讀。
 6. old chat／memory 不得覆蓋 current reality、原始 Input Contract、method facts或 current canonical rule。
+
+## ChatGPT Coordination Write Mapping
+
+`REPOSITORY_ARCHITECTURE.md` §2.7 只映射各方法 backlog 與寫入路徑，不是佇列；共通語意由已啟用的 `AI_CONTEXT.md` / `REPOSITORY_EXECUTION.md` 擁有。
 
 ## 維護與 validation
 
