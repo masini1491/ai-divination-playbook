@@ -852,7 +852,10 @@
     }
   },
   "adapters": {
-    "session_handoff": "SESSION_HANDOFF.md"
+    "session_handoff": "SESSION_HANDOFF.md",
+    "gemini_bootstrap": "GEMINI.md",
+    "copilot_bootstrap": ".github/copilot-instructions.md",
+    "agent_skills_gateway": ".agents/skills/ai-divination-playbook/SKILL.md"
   },
   "behavioral_regression": {
     "matrix": "evals/regression_matrix.json",
