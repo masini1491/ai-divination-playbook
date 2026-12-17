@@ -7,7 +7,8 @@
     "Counts repository file reads and UTF-8 bytes only; one cheap HEAD/ref probe is excluded.",
     "This is not a wall-clock latency benchmark and must not be reported as product latency.",
     "Explicit research uses Astrology research as the representative named-research owner path.",
-    "Profile explicit_astrology is the representative Natal production path; explicit_astrology_transit is measured separately."
+    "Profile explicit_astrology is the representative Natal production path; explicit_astrology_transit is measured separately.",
+    "Profile explicit_ziwei compares the packed Natal Scope-A route with the same-revision direct canonical fallback, including the admission manifest on both paths; excludes runtime/materialization and live latency."
   ],
   "profiles": {
     "ordinary_tarot": {
@@ -143,6 +144,28 @@
       ],
       "max_optimized_file_reads": 4,
       "max_payload_ratio": 0.75
+    },
+    "explicit_ziwei": {
+      "baseline": {
+        "file_reads": 5,
+        "payload_bytes": 85410,
+        "revision": "e7bc88c59bd4e1c6e772e0b0e847cd281c540058",
+        "paths": [
+          "AGENTS.md",
+          "CHAT_INIT.md",
+          "ZIWEI.md",
+          "admissions/ziwei/ZIWEI_PRODUCTION_ADMISSION_V1.json",
+          "CHATGPT_OUTPUT.md"
+        ]
+      },
+      "optimized_paths": [
+        "AGENTS.md",
+        "CHATGPT_LOAD_PACK.json",
+        "ZIWEI.md",
+        "admissions/ziwei/ZIWEI_PRODUCTION_ADMISSION_V1.json"
+      ],
+      "max_optimized_file_reads": 4,
+      "max_payload_ratio": 0.98
     }
   }
 }
