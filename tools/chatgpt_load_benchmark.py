@@ -49,10 +49,7 @@ def evaluate(root: Path = ROOT, config_path: Path = DEFAULT_CONFIG) -> dict:
         overall_pass = overall_pass and profile_pass
 
         results[name] = {
-            "baseline": {
-                "file_reads": baseline_reads,
-                "payload_bytes": baseline_bytes,
-            },
+            "baseline": dict(baseline),
             "optimized": {
                 "file_reads": optimized_reads,
                 "payload_bytes": optimized_bytes,
