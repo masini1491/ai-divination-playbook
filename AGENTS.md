@@ -31,7 +31,7 @@ Applicability: substantive user-facing engineering / repository-maintenance repl
 | Explicit research-line routing | `RESEARCH_ROUTING.md` |
 | Input / provenance contract | `INPUT_CONTRACT.md` |
 | Question decomposition / positions | `QUESTION_DESIGN.md` |
-| Tarot / Meihua / Liuyao / Astrology | `TAROT.md` / `MEIHUA.md` / `LIUYAO.md` / `ASTROLOGY.md` |
+| Tarot / Meihua / Liuyao / Astrology / Zi Wei | `TAROT.md` / `MEIHUA.md` / `LIUYAO.md` / `ASTROLOGY.md` / `ZIWEI.md` |
 | Stochastic Draw / Cast | `RUNTIME_DRAW.md` |
 | Reading lifecycle / durable record | `READING_LIFECYCLE.md` / `READING_RECORD.md` |
 | Tarot × Meihua reconciliation | `CROSS_VALIDATION.md` |
@@ -41,12 +41,14 @@ Applicability: substantive user-facing engineering / repository-maintenance repl
 
 ## Runtime / engine boundary
 
-Implementation topology 由 direct owners 維護，`AGENTS.md` 只保留最低 routing boundary：
+各 owner：
 
-- stochastic → `RUNTIME_DRAW.md`；`runtime/casting/core.py` 是 canonical core，`runtime/casting/randomizer.py` 是 full adapter，正式 entrypoint 為 `core.execute_stochastic()`；ordinary ChatGPT 的 execution-surface routing 只由 `RUNTIME_DRAW.md` 擁有。
-- Liuyao deterministic facts → `LIUYAO.md` + `tools/liuyao_calendar.py` / `tools/liuyao_engine.py` / `tools/liuyao_runtime.py`。
-- Astrology deterministic facts → `ASTROLOGY.md` + admitted resolver / provider / Fact Gate。
-- language model 不得把手算冒充 deterministic engine/provider fact；research probe、legacy adapter、external calculator 不因存在而取得 production authority；user-supplied Astrology facts 保留 `user_asserted` provenance。
+- Stochastic → `RUNTIME_DRAW.md`（唯一 ordinary execution-surface owner）；canonical `runtime/casting/core.py`，full adapter `runtime/casting/randomizer.py`，入口 `core.execute_stochastic()`。
+- Liuyao → `LIUYAO.md`；`tools/liuyao_calendar.py` / `tools/liuyao_engine.py` / `tools/liuyao_runtime.py`。
+- Astrology → `ASTROLOGY.md` 的 Fact Gate 與 admitted resolver/provider；user-supplied facts 為 `user_asserted`。
+- Meihua 衍生 facts → `MEIHUA.md` / `MEIHUA_MATERIALIZATION.md`；既有 Cast Fact → `tools/meihua_engine.py`，不重卦。
+- Zi Wei → `ZIWEI.md` / `tools/ziwei_runtime.py`；僅依 admission manifests，不走自動選法。
+- 模型手算不是 deterministic fact；research probe、legacy adapter、external calculator 不自動取得 production authority。
 
 ## Repository / Git identity
 
